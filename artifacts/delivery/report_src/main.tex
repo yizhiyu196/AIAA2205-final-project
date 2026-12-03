@@ -1,0 +1,30 @@
+% AIAA2205 project report using the supplied CVPR 2027 author kit.
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{cvpr}
+\input{preamble}
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+\hypersetup{pdftitle={Retrieval-Augmented Image Captioning with a Gated GRU},pdflang={en}}
+
+\title{Retrieval-Augmented Image Captioning with a Gated GRU}
+\input{authors}
+
+\begin{document}
+\maketitle
+\input{sec/report_intro_method}
+\clearpage
+\input{sec/report_decoder_setup}
+\clearpage
+\input{sec/report_results}
+\clearpage
+\input{sec/report_analysis_conclusion}
+\clearpage
+\section*{Contribution Statement}
+\input{contribution}
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{references}
+}
+\end{document}

@@ -221,3 +221,35 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Course-provided data and local submission bundles
+/AIAA2205Project/
+/submission/
+
+# Generated outputs. Keep the report sources and published experiment summaries.
+/artifacts/audit/
+/artifacts/cache/
+/artifacts/delivery/*
+!/artifacts/delivery/report_src/
+/artifacts/delivery/report_src/main.pdf
+/artifacts/delivery/report_src/layout_check.tex
+/artifacts/delivery/report_src/main.bib
+/artifacts/delivery/report_src/rebuttal.tex
+/artifacts/delivery/report_src/sec/*
+!/artifacts/delivery/report_src/sec/report_*.tex
+/artifacts/delivery/report_src/*.aux
+/artifacts/delivery/report_src/*.bbl
+/artifacts/delivery/report_src/*.blg
+/artifacts/delivery/report_src/*.out
+/artifacts/delivery/report_src/*.synctex.gz
+/artifacts/phase2/*
+!/artifacts/phase2/comparison.json
+!/artifacts/phase2/selection.json
+/artifacts/runs/*
+!/artifacts/runs/G0_seed2205/
+!/artifacts/runs/G1_seed2205/
+!/artifacts/runs/R0_resnet18_top1/
+/artifacts/runs/*/*
+!/artifacts/runs/G0_seed2205/metrics.jsonl
+!/artifacts/runs/G1_seed2205/metrics.jsonl
+!/artifacts/runs/R0_resnet18_top1/summary.json

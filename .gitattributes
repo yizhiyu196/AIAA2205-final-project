@@ -1,0 +1,2 @@
+# Preserve the validated submission CSV byte for byte across platforms.
+/test_predictions.csv -text

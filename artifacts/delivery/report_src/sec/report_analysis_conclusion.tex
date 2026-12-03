@@ -1,0 +1,31 @@
+\section{Analysis}
+\subsection{Fixed validation cases}
+We selected 20 validation images in advance to compare retrieved captions and generated outputs. The cases below use the same G1 checkpoint with retrieval off and on. Quoted outputs are reproduced verbatim.
+
+\paragraph{Vehicle class (\texttt{validation\_00316}).}
+With retrieval off, G1 generates \emph{a woman is standing in front of a white van}. With retrieval on, it generates \emph{a woman is standing in front of a white bus}. All five neighbors mention a bus, and retrieval helps recover the vehicle class. The reference describes a man and a woman walking. The model omits the second pedestrian and describes standing.
+
+\paragraph{People and setting (\texttt{validation\_01950}).}
+Without retrieval, the caption describes one man reading. With retrieval, it becomes \emph{a man and a woman are sitting on a couch reading a book}. The second retrieved caption mentions a man and a woman on a couch. The image shows two men playing a piano. Retrieval recovers the count of the main subjects while introducing errors in their identities, setting, and activity.
+
+\paragraph{Color (\texttt{validation\_02052}).}
+With retrieval off, the model generates \emph{a man in a white hat is playing with a white dog}. With retrieval on, it generates \emph{a man is playing with a dog in a barn}. The second caption drops the dog's color and places the scene in a barn. The image shows the dog being walked outside a shop. Both captions describe playing.
+
+\paragraph{Action specificity (\texttt{validation\_02320}).}
+Turning retrieval on changes \emph{a white and red airplane is on a runway} to \emph{a white and red airplane is flying through the air}. The aircraft is airborne, and the reference specifies that it is taking off from a runway. The R0 caption retains that detail. G1 uses the general flight cue but leaves out the more specific action.
+
+\newpage
+\subsection{Limits of the comparison}
+The same validation split is used for early stopping and model selection, so the scores characterize this split. G0 and G1 use a single random seed, which limits our ability to quantify run-to-run variation. G1 also adds 494,593 trainable parameters and stops at a different epoch. Its comparison with G0 therefore reflects both architecture and training dynamics. The same-checkpoint ablation more directly measures how the selected G1 depends on retrieval.
+
+Sentence-embedding cosine similarity captures broad agreement in meaning. The examples show why individual attributes, object counts, and action details also matter. A model may name the main object correctly while adding a false setting. Changes in sentence similarity can therefore diverge from changes in the accuracy of specific details.
+
+\subsection{Final model and reproducibility}
+We select G1 at epoch 12 based on full validation and the retrieval ablation. The model contains 16,910,444 parameters, of which 5,733,932 are trainable. Its export contains the frozen backbone, generator, vocabulary and decoding configuration, plus the normalized keys, caption tokens, and valid lengths for all 12,000 training images.
+
+An independent offline CPU process reproduces the same greedy tokens for five fixed validation images before and after export. Starting from the original validation images, the exported model reproduces the full 2,500-caption validation CSV byte for byte.
+
+After locking the export, we use the same preprocessing and greedy settings to generate 2,625 test captions. CSV validation confirms one model-generated caption for each test filename stem. All numerical model comparisons in this report use the validation split, for which reference captions are available.
+
+\section{Conclusion}
+Training-image retrieval improves validation similarity for a lightweight GRU captioner with a frozen ResNet-18. G1 reaches 0.526008427. The same-checkpoint ablation shows a benefit from retrieval, and the gain persists after excluding cross-split duplicates. The examples also expose retrieval-induced errors in attributes and actions. We select the independently verified epoch-12 G1 export for final inference and retain its retrieval bank, predictions, and reproduction instructions.
