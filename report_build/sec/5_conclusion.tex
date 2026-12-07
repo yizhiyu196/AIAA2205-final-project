@@ -1,0 +1,4 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We developed a rule-compliant, self-contained image captioning system combining pure-vision self-supervised \texttt{DINOv2-Small-Reg} encoders with from-scratch SwiGLU--RoPE Transformer decoders. Through systematic ablations across tokenization, cross-attention gating, language-model initialization, multi-stream fusion, partial backbone fine-tuning, and SCST, we lifted validation MiniLM cosine similarity from $0.5127$ (example baseline) and $0.5701$ (ResNet-50+LSTM) to \textbf{0.7091} (\textbf{3.3024} CIDEr-D, \textbf{0.4300} BLEU-4). Packaged in a $167.98$\,MB FP16 offline checkpoint, the final multi-resolution ensemble reproduces exact validation scores offline and generates clean, natural descriptions across all $2{,}625$ test images.

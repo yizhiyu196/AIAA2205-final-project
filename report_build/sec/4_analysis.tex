@@ -1,0 +1,39 @@
+\section{Analysis}
+\label{sec:analysis}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_qualitative.pdf}
+  \caption{\textbf{Qualitative validation comparison.} Left two examples (\textcolor[HTML]{1a5e2a}{green}) show accurate action and object attribute recovery over \texttt{ResNet50+LSTM}; right two examples (\textcolor[HTML]{99000d}{red}) illustrate remaining errors under garage clutter and tight indoor occlusion.}
+  \label{fig:qual}
+\end{figure*}
+
+\paragraph{Distribution Shift and Category Breakdown.}
+Figure~\ref{fig:diag}(a) and Table~\ref{tab:cats} analyze all $2{,}500$ validation images. Compared to \texttt{ResNet50+LSTM}, our Final Ensemble lifts median similarity from $0.573$ to $0.728$, more than doubles near-exact matches ($\cos{\ge}0.80$: $16.52\%{\to}37.24\%$, $p_{90}{=}1.000$), and cuts severe errors ($\cos{<}0.30$) by $3.4\times$ ($12.80\%{\to}3.76\%$). The largest gain occurs on \emph{Person/Action} scenes ($+0.1670$, $n{=}1{,}124$), where dense DINOv2 patch tokens capture human posture, attire, and tool interactions missed by global CNN pooling.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Validation MiniLM cosine breakdown across semantic categories} (keyword-matched on \texttt{Validation\_Labels.csv}).}
+\label{tab:cats}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Semantic Category & Count & LSTM Base & Final Ens & Gain ($\Delta$) \\
+\midrule
+Person / Action & 1,124 & 0.4944 & \textbf{0.6615} & \textbf{+0.1670} \\
+Indoor / Furniture & 484 & 0.5930 & \textbf{0.7371} & +0.1441 \\
+Outdoor / Nature & 442 & 0.6297 & \textbf{0.7679} & +0.1382 \\
+Animal & 598 & 0.6186 & \textbf{0.7544} & +0.1358 \\
+Vehicle / Transport & 516 & 0.6479 & \textbf{0.7546} & +0.1067 \\
+\midrule
+\textbf{All Validation} & \textbf{2,500} & \textbf{0.5680} & \textbf{0.7091} & \textbf{+0.1411} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Decoding Consensus and Error Taxonomy.}
+Figure~\ref{fig:diag}(b) shows that while a single Stage-3 model peaks at $B{=}3$ ($0.7052$), combining $280{\times}280$ and $336{\times}336$ branches scales monotonically from greedy ($0.7030$) through Beam-5+TTA ($0.7077$) to Beam-8+TTA+MBR (\textbf{0.7091}, CIDEr \textbf{3.3024}), as training-IDF Bayes risk suppresses rare beam hallucinations. Figure~\ref{fig:qual} highlights two clear strengths (\texttt{validation\_01822}, \texttt{validation\_01538}: accurate action, attire, and object recovery) alongside two remaining failure modes: severe clutter with small toys (\texttt{validation\_00588}) and tight framing/occlusion (\texttt{validation\_00652}, shopping bags inside a train).
+
+\paragraph{Resolution Scaling and Offline FP16 Fidelity.}
+Increasing input resolution consistently improves dense visual grounding across architectures: \texttt{ConvNeXt-T} ($224{\to}288$) gains $+0.0027$ ($0.6008{\to}0.6083$ with tuned regularization), and \texttt{DINOv2-Small-Reg} gains $+0.0060$ ($224{\to}280$: $0.6836{\to}0.6896$) and a further $+0.0041$ zero-shot when evaluated at $336{\times}336$ ($576$ patches) prior to Stage-3 adaptation ($0.6984$). Finally, compressing the two-branch ensemble into FP16 (\texttt{167,983,563} bytes) and reloading offline (\texttt{HF\_HUB\_OFFLINE=1}) reproduces \textbf{0.709080} validation MiniLM similarity to six decimal places with zero precision degradation, generating $2{,}306$ unique descriptions across all $2{,}625$ test images (mean length $10.02$ words).

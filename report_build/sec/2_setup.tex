@@ -1,0 +1,11 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Dataset and Strict Split Protocol.}
+All experiments use the course PASCAL VOC2012~\cite{everingham2015pascal} captioning dataset comprising $12{,}000$ training, $2{,}500$ validation, and $2{,}625$ hidden-label test images (one reference caption per training/validation image; mean validation caption length $10.38$ words). Tokenizers, vocabularies, Stage-1 language models, training-IDF tables, and model parameters are fitted \textbf{strictly} on the $12{,}000$ training samples. Validation captions are used solely for checkpoint selection, early stopping, and ablation comparison; test images are touched once for final offline inference.
+
+\paragraph{Training and Checkpoint Budget.}
+All runs execute in PyTorch $2.14$ (CUDA~13, \texttt{bfloat16} AMP) on an NVIDIA RTX~5070 Laptop GPU ($8$\,GB VRAM). Stage-2 runs train for $20$--$30$ epochs (batch size $128$, $\eta{=}4{\times}10^{-4}$, weight decay $0.04$, dropout $0.22$, DropPath $0.08$). Stage-3 end-to-end runs fine-tune for $8$--$10$ epochs (effective batch size $48$--$64$ via gradient accumulation, $\gamma_{\text{EMA}}{=}0.99$). To satisfy the $<200{,}000{,}000$-byte limit, we store final weights in FP16 alongside embedded \texttt{Dinov2WithRegistersConfig} dictionaries, tokenizer vocabulary, and training-IDF statistics, enabling $100\%$ offline reconstruction (\texttt{HF\_HUB\_OFFLINE=1}).
+
+\paragraph{Evaluation Metrics.}
+Following the official protocol, our primary selection metric is mean cosine similarity between $384$-dimensional L2-normalized embeddings from the frozen \texttt{sentence-transformers/all-MiniLM-L6-v2} encoder~\cite{reimers2019sentence}, matched one-to-one by \texttt{image\_id} (strictly excluded from training and MBR/SCST). We additionally report corpus BLEU-4, ROUGE-L, and training-IDF CIDEr-D~\cite{vedantam2015cider} as auxiliary lexical diagnostics.

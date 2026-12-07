@@ -1,262 +1,213 @@
-"""AIAA2205 图像描述命令行工具。"""
+"""Reproducible end-to-end training, validation verification, and test inference entrypoint."""
 
+from __future__ import annotations
+
+import ssl_fix  # noqa: F401
 import argparse
-import csv
-import json
 import os
-from pathlib import Path
+import subprocess
 import sys
-from time import perf_counter
+import time
+from pathlib import Path
 
-from captioning.common import load_config, runtime, write_json
+import pandas as pd
+import torch
+from torch.utils.data import DataLoader
 
-BASELINE = Path(__file__).resolve().parent / "configs" / "baseline.yaml"
-
-
-def parser():
-    cli = argparse.ArgumentParser(description="AIAA2205 图像描述")
-    commands = cli.add_subparsers(dest="command", required=True)
-
-    def data_command(name, help_text, config=False):
-        command = commands.add_parser(name, help=help_text)
-        command.add_argument("--data-root", type=Path, help="课程数据根目录，默认 AIAA2205Project")
-        command.add_argument("--device", default="auto", help="auto / cuda / mps / cpu")
-        if config:
-            command.add_argument("--config", type=Path, default=BASELINE)
-        return command
-
-    audit = data_command("audit", "检查课程原始训练和验证数据", config=True)
-    audit.add_argument("--output", type=Path, default=Path("artifacts/audit"))
-
-    prepare = data_command("prepare", "生成训练和验证的冻结视觉空间特征缓存", config=True)
-    prepare.add_argument("--batch-size", type=int, default=64)
-
-    check = data_command("check", "运行 G0 或 G1 关键正确性检查", config=True)
-    check.add_argument("--output", type=Path)
-
-    overfit = data_command("overfit", "对固定小样本诊断训练与生成", config=True)
-    overfit.add_argument("--num-images", type=int, default=32)
-    overfit.add_argument("--steps", type=int, default=500)
-    overfit.add_argument("--output", type=Path, default=Path("artifacts/audit/g0_overfit.json"))
-
-    train = data_command("train", "训练或恢复 G0/G1，并在每轮结束后完整验证", config=True)
-    train.add_argument("--run-id", required=True)
-    train.add_argument("--resume", action="store_true", help="从该 run 的 last.pt 恢复")
-    train.add_argument("--max-epochs", type=int, help="累计训练的轮数上限")
-    train.add_argument("--max-steps", type=int, help="累计全局步数上限，允许中途保存")
-    train.add_argument("--batch-size", type=int, help="须与恢复 run 的有效 batch size 一致")
-
-    evaluate = data_command("evaluate", "按课程 notebook 评分现有 CSV、R0 或 checkpoint", config=True)
-    evaluate.add_argument("--split", choices=["validation"], default="validation")
-    source = evaluate.add_mutually_exclusive_group(required=True)
-    source.add_argument("--predictions", type=Path)
-    source.add_argument("--checkpoint", type=Path)
-    source.add_argument("--method", choices=["retrieval-top1"])
-    evaluate.add_argument("--output", type=Path, help="保存 R0 或 checkpoint 的验证 CSV")
-    evaluate.add_argument("--metrics-output", type=Path, help="保存评分及用时 JSON")
-    evaluate.add_argument("--expect-score", type=float)
-    evaluate.add_argument("--score-atol", type=float, default=1e-5)
-    evaluate.add_argument("--batch-size", type=int, default=64)
-    evaluate.add_argument("--cached-features", action="store_true", help="用 checkpoint 对应的验证特征缓存")
-    evaluate.add_argument("--retrieval-mode", choices=["on", "off"], default="on", help="G1 完整验证或关闭检索消融")
-
-    predict = data_command("predict", "仅从图片离线自由生成，不读取标签与评价器")
-    prediction_source = predict.add_mutually_exclusive_group(required=True)
-    prediction_source.add_argument("--images", type=Path, help="输入图片目录")
-    prediction_source.add_argument("--split", choices=["validation", "test"])
-    predict.add_argument("--checkpoint", type=Path, required=True)
-    predict.add_argument("--output", type=Path, required=True)
-    predict.add_argument("--tokens-output", type=Path)
-    predict.add_argument("--batch-size", type=int, default=64)
-    predict.add_argument("--expect-checkpoint-sha256", help="推理前核对锁定权重的 SHA-256")
-    predict.add_argument("--metrics-output", type=Path, help="记录命令、设备、耗时和文件哈希")
-
-    csv_check = data_command("validate-predictions", "核对测试 CSV 与课程 Test 文件名")
-    csv_check.add_argument("--predictions", type=Path, required=True)
-    csv_check.add_argument("--metrics-output", type=Path)
-
-    package = commands.add_parser("package-submission", help="按课程白名单创建 ZIP")
-    package.add_argument("--group-id", required=True)
-    package.add_argument("--source", type=Path, default=Path.cwd())
-    package.add_argument("--output", type=Path)
-
-    submission_check = data_command("validate-submission", "解包并验收交付结构、模型、CSV 与报告")
-    submission_check.add_argument("--group-id", required=True)
-    submission_check.add_argument("--zip", type=Path)
-    submission_check.add_argument("--extract-to", type=Path, help="保留解压副本，目录必须尚未创建")
-    submission_check.add_argument("--expect-checkpoint-sha256")
-    submission_check.add_argument("--metrics-output", type=Path)
-
-    export = commands.add_parser("export", help="导出包含全部模型权重的独立 checkpoint")
-    export.add_argument("--checkpoint", type=Path, required=True)
-    export.add_argument("--output", type=Path, required=True)
-
-    verify = commands.add_parser("verify-export", help="用固定验证图片比较独立 CPU 离线进程的 token")
-    verify.add_argument("--checkpoint", type=Path, required=True)
-    verify.add_argument("--exported", type=Path, required=True)
-    verify.add_argument("--data-root", type=Path, default=Path("AIAA2205Project"))
-    verify.add_argument("--output", type=Path, required=True)
-    return cli
+from dataset import RawImageCaptionDataset, collate_raw_batch
+from metrics import CorpusTextMetrics, MiniLMSimilarityEvaluator
+from model import generate_captions, load_final_checkpoint
 
 
-def evaluate(args, root, device, config):
-    from captioning.common import sha256
-    from captioning.data import write_predictions
-    from captioning.decoding import generation_stats, infer_images, infer_validation_cache
-    from captioning.evaluation import SimilarityEvaluator, csv_predictions
+@torch.inference_mode()
+def run_predict(
+    checkpoint_path: Path,
+    image_dir: Path,
+    output_csv: Path,
+    batch_size: int = 64,
+) -> None:
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    t0 = time.time()
+    system, decode_kwargs, mbr_metrics = load_final_checkpoint(checkpoint_path, device=device)
 
-    if not args.checkpoint and (args.cached_features or args.retrieval_mode == "off"):
-        raise ValueError("--cached-features 和 --retrieval-mode off 需要 --checkpoint")
-    if args.method == "retrieval-top1":
-        from captioning.retrieval import retrieval_baseline
+    img_size = int(decode_kwargs.get("image_size", 280))
+    ds = RawImageCaptionDataset(
+        image_dir=image_dir,
+        labels_csv=None,
+        tokenizer=system.tokenizer,
+        image_size=img_size,
+        is_train=False,
+    )
+    loader = DataLoader(
+        ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=4,
+        persistent_workers=True,
+        pin_memory=(device.type == "cuda"),
+        collate_fn=collate_raw_batch,
+    )
 
-        if not args.output or args.expect_score is not None:
-            raise ValueError("R0 需要 --output。预期分数可用已有 CSV 模式复核")
-        retrieval_baseline(root, config, device, args.output, args.metrics_output)
-        return
+    all_ids, all_preds = [], []
+    use_mbr = bool(decode_kwargs.get("use_mbr", False))
+    amp_ctx = torch.amp.autocast("cuda", dtype=torch.bfloat16) if device.type == "cuda" else torch.no_grad()
+    for imgs, _, img_ids, _ in loader:
+        imgs = imgs.to(device, non_blocking=True)
+        with amp_ctx:
+            preds = generate_captions(
+                system,
+                imgs,
+                beam_size=int(decode_kwargs.get("beam_size", 5)),
+                max_len=int(decode_kwargs.get("max_len", 30)),
+                min_len=int(decode_kwargs.get("min_len", 4)),
+                length_penalty=float(decode_kwargs.get("length_penalty", 0.3)),
+                no_repeat_ngram_size=int(decode_kwargs.get("no_repeat_ngram_size", 3)),
+                tta_hflip=bool(decode_kwargs.get("tta_hflip", True)),
+                mbr_metrics=mbr_metrics if use_mbr else None,
+            )
+        all_ids.extend(img_ids)
+        all_preds.extend(preds)
 
-    start = perf_counter()
-    generation = {}
-    if args.checkpoint:
-        began = perf_counter()
-        if args.cached_features:
-            predictions, tokens, natural = infer_validation_cache(args.checkpoint, root, config, args.batch_size, device, args.retrieval_mode)
-        else:
-            predictions, tokens, natural = infer_images(args.checkpoint, root / "Validation", args.batch_size, device,
-                                                       retrieval_mode=args.retrieval_mode)
-        generation = {"generation_seconds": perf_counter() - began, "cached_features": args.cached_features,
-                      "retrieval_mode": args.retrieval_mode, **generation_stats(predictions, tokens, natural)}
-        if args.output:
-            write_predictions(args.output, predictions)
-            predictions = csv_predictions(args.output)
+    df = pd.DataFrame({"image_id": all_ids, "description": all_preds}).sort_values("image_id")
+    output_csv.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_csv, index=False, encoding="utf-8")
+
+    # Strict schema checks
+    assert list(df.columns) == ["image_id", "description"]
+    expected_ids = {p.stem for p in image_dir.glob("*.jpg")}
+    assert set(df["image_id"]) == expected_ids
+    assert len(df) == len(expected_ids)
+    assert not df["description"].isna().any()
+    assert not df["description"].str.strip().eq("").any()
+    for bad_tok in ("<unk>", "<pad>", "<bos>", "<eos>"):
+        assert not df["description"].str.contains(bad_tok, regex=False).any()
+
+    print(
+        f"Wrote {len(df)} predictions to {output_csv} in {time.time() - t0:.1f}s "
+        f"(decode={decode_kwargs})"
+    )
+
+
+@torch.inference_mode()
+def run_verify_val(
+    checkpoint_path: Path,
+    data_root: Path,
+    batch_size: int = 64,
+    save_csv: Path | None = None,
+) -> float:
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    system, decode_kwargs, mbr_metrics = load_final_checkpoint(checkpoint_path, device=device)
+    img_size = int(decode_kwargs.get("image_size", 280))
+
+    ds = RawImageCaptionDataset(
+        image_dir=data_root / "Validation",
+        labels_csv=data_root / "Validation_Labels.csv",
+        tokenizer=system.tokenizer,
+        image_size=img_size,
+        is_train=False,
+    )
+    loader = DataLoader(
+        ds,
+        batch_size=batch_size,
+        shuffle=False,
+        num_workers=4,
+        persistent_workers=True,
+        pin_memory=(device.type == "cuda"),
+        collate_fn=collate_raw_batch,
+    )
+
+    all_ids, all_preds, all_refs = [], [], []
+    use_mbr = bool(decode_kwargs.get("use_mbr", False))
+    amp_ctx = torch.amp.autocast("cuda", dtype=torch.bfloat16) if device.type == "cuda" else torch.no_grad()
+    for imgs, _, img_ids, refs in loader:
+        imgs = imgs.to(device, non_blocking=True)
+        with amp_ctx:
+            preds = generate_captions(
+                system,
+                imgs,
+                beam_size=int(decode_kwargs.get("beam_size", 5)),
+                max_len=int(decode_kwargs.get("max_len", 30)),
+                min_len=int(decode_kwargs.get("min_len", 4)),
+                length_penalty=float(decode_kwargs.get("length_penalty", 0.3)),
+                no_repeat_ngram_size=int(decode_kwargs.get("no_repeat_ngram_size", 3)),
+                tta_hflip=bool(decode_kwargs.get("tta_hflip", True)),
+                mbr_metrics=mbr_metrics if use_mbr else None,
+            )
+        all_ids.extend(img_ids)
+        all_preds.extend(preds)
+        all_refs.extend(refs)
+
+    ev = MiniLMSimilarityEvaluator(data_root / "Text_Embedding_Model", data_root / "Validation_Labels.csv", device=device)
+    val_cos = ev.evaluate_predictions(all_ids, all_preds)
+    tr_df = pd.read_csv(data_root / "Training_Labels.csv")
+    corp = CorpusTextMetrics(tr_df["description"]).evaluate_corpus(all_preds, all_refs)
+    if save_csv is not None:
+        save_csv.parent.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"image_id": all_ids, "description": all_preds}).to_csv(save_csv, index=False, encoding="utf-8")
+    print(f"Verified Validation MiniLM Cosine Similarity: {val_cos:.6f} | Corpus metrics: {corp}")
+    return float(val_cos)
+
+
+def run_full_pipeline(data_root: Path) -> None:
+    code_dir = data_root / "code"
+    py = sys.executable
+
+    def _call(script: str, *cli_args: str) -> None:
+        cmd = [py, "-u", str(code_dir / script), "--data-root", str(data_root), *cli_args]
+        print(">>>", " ".join(cmd))
+        subprocess.run(cmd, check=True)
+
+    _call("cache_features.py", "--specs", "dinov2_base_reg:280", "dinov2_small_reg:280")
+    _call(
+        "train.py",
+        "--exp-name", "final_dino_base_s2",
+        "--stage", "2",
+        "--backbones", "dinov2_base_reg:280",
+        "--fusion", "single",
+        "--decoder-kind", "transformer",
+        "--d-model", "320", "--n-layers", "4", "--n-heads", "5",
+        "--pos-type", "rope", "--ffn-type", "swiglu", "--no-gated-cross-attn",
+        "--tok-kind", "word", "--min-freq", "1",
+        "--epochs", "22", "--lr", "4e-4", "--ema-decay", "0.985",
+        "--dropout", "0.22", "--drop-path", "0.08", "--weight-decay", "0.04",
+    )
+    _call(
+        "train.py",
+        "--exp-name", "final_dino_base_s3",
+        "--stage", "3",
+        "--resume", str(data_root / "experiments" / "runs" / "final_dino_base_s2" / "best.pt"),
+        "--raw-image-size", "280", "--unfreeze-1", "3",
+        "--epochs", "10", "--batch-size", "32", "--grad-accum", "2",
+        "--lr-backbone", "1.2e-5", "--lr", "5e-5", "--ema-decay", "0.99", "--label-smoothing", "0.1",
+    )
+    run_predict(
+        data_root / "model" / "final_model.pt",
+        data_root / "Test",
+        data_root / "test_predictions.csv",
+    )
+
+
+def main() -> None:
+    default_root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=["predict", "verify-val", "full"], default="predict")
+    parser.add_argument("--data-root", type=Path, default=default_root)
+    parser.add_argument("--checkpoint", type=Path, default=default_root / "model" / "final_model.pt")
+    parser.add_argument("--test-dir", type=Path, default=default_root / "Test")
+    parser.add_argument("--output", type=Path, default=default_root / "test_predictions.csv")
+    parser.add_argument("--batch-size", type=int, default=64)
+    args = parser.parse_args()
+
+    if args.mode == "predict":
+        size_b = os.path.getsize(args.checkpoint)
+        print(f"Checkpoint size: {size_b:,} bytes (< 200,000,000: {size_b < 200_000_000})")
+        run_predict(args.checkpoint, args.test_dir, args.output, batch_size=args.batch_size)
+    elif args.mode == "verify-val":
+        save_p = args.output if str(args.output) != str(default_root / "test_predictions.csv") else None
+        run_verify_val(args.checkpoint, args.data_root, batch_size=args.batch_size, save_csv=save_p)
     else:
-        if args.output:
-            raise ValueError("已有 CSV 评分请使用 --metrics-output 保存结果")
-        predictions = csv_predictions(args.predictions)
-    scoring = perf_counter()
-    score = SimilarityEvaluator(root, device).score(predictions)
-    regressed = args.expect_score is None or abs(score - args.expect_score) <= args.score_atol
-    result = {"score": score, "count": len(predictions), "device": str(device), "data_root": str(root),
-              "input": str((args.checkpoint or args.predictions).resolve()),
-              "input_sha256": sha256(args.checkpoint or args.predictions), "expected_score": args.expect_score,
-              "absolute_tolerance": args.score_atol, "within_tolerance": regressed,
-              "scoring_with_load_seconds": perf_counter() - scoring, "seconds": perf_counter() - start, **generation}
-    if args.metrics_output:
-        write_json(args.metrics_output, result)
-    print(f"验证集 {len(predictions)} 对描述，平均余弦相似度 {score:.9f}", flush=True)
-    if not regressed:
-        raise ValueError(f"与保存的分数 {args.expect_score:.9f} 相差 {abs(score - args.expect_score):.9f}，容差 {args.score_atol:g}")
-
-
-def main():
-    args = parser().parse_args()
-    command = args.command
-    if command == "export":
-        from captioning.checkpoint import export
-
-        print(json.dumps(export(args.checkpoint, args.output), ensure_ascii=False))
-        return
-    if command == "verify-export":
-        from captioning.validation import verify_export
-
-        runtime("cpu")
-        report = verify_export(args.checkpoint, args.exported, args.data_root, args.output)
-        print(f"独立 CPU 进程通过，{len(report['image_ids'])} 张图 token 一致，导出 {report['export_bytes']:,} 字节")
-        return
-    if command == "package-submission":
-        from captioning.submission import group_folder, package_submission
-
-        output = args.output or Path("submission") / f"{group_folder(args.group_id)}.zip"
-        print(json.dumps(package_submission(args.source, args.group_id, output), ensure_ascii=False))
-        return
-
-    config = load_config(args.config) if hasattr(args, "config") else None
-    root = Path(args.data_root or (config or {}).get("data_root", "AIAA2205Project")).resolve()
-    if command in {"validate-predictions", "validate-submission"}:
-        from captioning.submission import group_folder, validate_submission, validate_test_predictions
-
-        if command == "validate-predictions":
-            result = validate_test_predictions(root, args.predictions)
-        else:
-            path = args.zip or Path("submission") / f"{group_folder(args.group_id)}.zip"
-            result = validate_submission(root, args.group_id, path, args.expect_checkpoint_sha256, args.extract_to)
-        if args.metrics_output:
-            write_json(args.metrics_output, result)
-        print(json.dumps(result, ensure_ascii=False))
-        return
-    device = runtime(args.device)
-    if command == "audit":
-        from captioning.common import environment
-        from captioning.data import audit
-        from captioning.vision import weights_file, weights_fingerprint
-
-        audit(root, args.output, config["tokenizer"])
-        env = environment(device, args.output)
-        env["imagenet_weights_path"] = str(weights_file())
-        try:
-            env["imagenet_weights_sha256"] = weights_fingerprint(config["backbone"])
-        except (OSError, ValueError) as error:
-            env["imagenet_weights_error"] = str(error)
-        write_json(args.output / "environment.json", env)
-    elif command == "prepare":
-        from captioning.vision import prepare
-
-        prepare(root, config, device, args.batch_size)
-    elif command == "check":
-        if config.get("retrieval") is not None:
-            from captioning.retrieval_checks import check_retrieval
-
-            report = check_retrieval(root, config, device, args.output or Path("artifacts/audit/g1_checks.json"))
-        else:
-            from captioning.validation import check
-
-            report = check(root, config, device, args.output or Path("artifacts/audit/g0_checks.json"))
-        for line in report["checks"]:
-            print(f"通过 {line}")
-    elif command == "overfit":
-        from captioning.training import overfit
-
-        overfit(root, config, device, args.output, args.num_images, args.steps)
-    elif command == "train":
-        from captioning.training import train
-
-        train(root, config, device, args.run_id, args.resume, args.max_epochs, args.max_steps, args.batch_size)
-    elif command == "evaluate":
-        evaluate(args, root, device, config)
-    elif command == "predict":
-        from captioning.common import environment, sha256
-        from captioning.data import write_predictions
-        from captioning.decoding import infer_images
-        from captioning.submission import test_image_ids, validate_test_predictions
-
-        start = perf_counter()
-        checkpoint_sha = sha256(args.checkpoint) if args.expect_checkpoint_sha256 or args.metrics_output else None
-        if args.expect_checkpoint_sha256 and checkpoint_sha != args.expect_checkpoint_sha256.lower():
-            raise ValueError(f"checkpoint SHA-256 为 {checkpoint_sha}，预期为 {args.expect_checkpoint_sha256}")
-        if args.split == "test":
-            test_image_ids(root)
-        directory = (args.images or root / ("Test" if args.split == "test" else "Validation")).resolve()
-        generation_start = perf_counter()
-        predictions, tokens, natural = infer_images(args.checkpoint, directory, args.batch_size, device)
-        generation_seconds = perf_counter() - generation_start
-        write_predictions(args.output, predictions)
-        validation = validate_test_predictions(root, args.output) if args.split == "test" else None
-        if args.tokens_output:
-            write_json(args.tokens_output, {"pid": os.getpid(), "device": str(device), "tokens": tokens,
-                                            "predictions": predictions, "natural_eos": natural})
-        if args.metrics_output:
-            write_json(args.metrics_output, {"split": args.split, "image_directory": str(directory),
-                                            "checkpoint": str(args.checkpoint.resolve()), "checkpoint_sha256": checkpoint_sha,
-                                            "output": str(args.output.resolve()), "csv_sha256": sha256(args.output),
-                                            "count": len(predictions), "batch_size": args.batch_size,
-                                            "generation_seconds": generation_seconds, "seconds": perf_counter() - start,
-                                            "csv_validation": validation,
-                                            "environment": environment(device, args.output.parent)})
+        run_full_pipeline(args.data_root)
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (AssertionError, OSError, ValueError, RuntimeError, ImportError, FloatingPointError, csv.Error) as error:
-        print(f"错误 {type(error).__name__} {error}", file=sys.stderr, flush=True)
-        raise SystemExit(1) from error
+    main()

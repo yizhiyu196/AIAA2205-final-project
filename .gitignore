@@ -253,3 +253,23 @@ __marimo__/
 !/artifacts/runs/G0_seed2205/metrics.jsonl
 !/artifacts/runs/G1_seed2205/metrics.jsonl
 !/artifacts/runs/R0_resnet18_top1/summary.json
+
+# Local course materials and generated artifacts for this version
+/Training/
+/Validation/
+/Test/
+/Training_Labels.csv
+/Validation_Labels.csv
+/Validation_Predictions_Example.csv
+/Text_Embedding_Model/
+/Computing_Text_Similarity.ipynb
+/author-kit-CVPR2027-v1-latex.zip
+/experiments/feature_cache/
+/experiments/runs/**/*.pt
+/model/text_decoder_pretrained*.pt
+/report_build/main.pdf
+/report_build/*.aux
+/report_build/*.bbl
+/report_build/*.blg
+/report_build/*.out
+/report_build/*.synctex.gz

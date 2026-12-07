@@ -1,12 +1,11 @@
-# 在已有的 Conda torch 环境中安装，以保留适合本机的 PyTorch 构建。
-torch==2.14.1
-torchvision==0.29.1
-Pillow==11.1.0
-numpy==2.0.1
-PyYAML==6.0.2
-transformers==4.51.3
-safetensors==0.5.3
-tokenizers==0.21.4
-huggingface-hub==0.36.2
-# 验收解包后的报告页数和章节顺序。
-pypdf==6.2.0
+torch>=2.4.0
+torchvision>=0.19.0
+transformers>=4.45.0
+tokenizers>=0.20.0
+pillow>=10.0.0
+pandas>=2.1.0
+numpy>=1.26.0
+certifi>=2024.0.0
+matplotlib>=3.8.0
+pypdf>=4.0.0
+tqdm>=4.66.0

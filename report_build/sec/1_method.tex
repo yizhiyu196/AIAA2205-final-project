@@ -1,0 +1,30 @@
+\section{Method}
+\label{sec:method}
+
+We design a compact end-to-end image captioning system under strict zero-pretrained-text-decoder and $<200$\,MB serialized checkpoint constraints. Figure~\ref{fig:arch} illustrates our final architecture.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig1_architecture.pdf}
+  \caption{\textbf{Final multi-resolution system.} Two Stage-3 fine-tuned \texttt{DINOv2-Small-Reg} encoders ($280{\times}280$ and $336{\times}336$) feed from-scratch un-gated SwiGLU--RoPE decoders, fused with H-flip TTA, beam search ($B{=}8$), and training-IDF MBR reranking ($167.98$\,MB FP16).}
+  \label{fig:arch}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_progression.pdf}
+  \caption{\textbf{Validation progression and learning dynamics.} (a) Cumulative MiniLM cosine gains from the example baseline ($0.5127$) to the final ensemble ($0.7091$). (b) Stage-2 and Stage-3 validation trajectories with $\gamma_{\text{EMA}}{=}0.985$ and partial ViT fine-tuning.}
+  \label{fig:prog}
+\end{figure*}
+
+\paragraph{From-Scratch Tokenization and Standalone LM.}
+Training captions are strictly lowercase, with $99.93\%$ ending in a period and mean length $10.42$ words (range $3$--$30$). We evaluate word-level tokenizers (\texttt{min\_freq}$\in\{1,2\}$) and a custom Byte-Level BPE tokenizer ($V{=}2048$) fitted exclusively on the $12{,}000$ training descriptions. Keeping all training words (\texttt{min\_freq=1}, $V{=}2095$ with \texttt{<pad>}, \texttt{<bos>}, \texttt{<eos>}, \texttt{<unk>}) reduces validation out-of-vocabulary rate to $0.55\%$ (vs.\ $0.97\%$ for \texttt{min\_freq=2}) and preserves exact annotation spellings. We also train our decoder standalone as a pure autoregressive language model (Stage~1) on training captions alone to verify its linguistic modeling capacity prior to multimodal coupling.
+
+\paragraph{Pure-Vision Encoders and Spatial Bridge.}
+Avoiding all vision--language pretraining, we benchmark ImageNet-supervised \texttt{ResNet-50}~\cite{he2016deep}, \texttt{ConvNeXt-Tiny}~\cite{liu2022convnext}, and \texttt{SwinV2-Tiny}~\cite{liu2022swinv2} against self-supervised \texttt{DINOv2-With-Registers} (\texttt{Small}/\texttt{Base})~\cite{oquab2023dinov2,darcet2024registers}. Images are resized directly via bicubic interpolation (avoiding \texttt{CenterCrop} on $500{\times}333$ VOC frames) and normalized inside the encoder. We preserve all $H_g{\times}W_g$ spatial patch tokens alongside global prefix tokens (\texttt{[CLS]}+4 registers for DINOv2; GAP otherwise), projecting them through a two-layer MLP with \texttt{LayerNorm} and bicubic-interpolated 2D positional embeddings into $d_{\text{model}}$. We also evaluate a \texttt{SpatiallyAlignedGatedDualFusion} bridge that bilinearly aligns CNN/Swin maps onto DINOv2 grids via per-patch sigmoid gating.
+
+\paragraph{Un-Gated SwiGLU--RoPE Transformer Decoder.}
+We compare a 2-layer Bahdanau LSTM~\cite{xu2015show} against a custom Pre-RMSNorm Transformer~\cite{vaswani2017attention} built from scratch with Rotary Position Embeddings (RoPE)~\cite{su2024roformer}, SwiGLU feed-forward blocks~\cite{shazeer2020glu}, tied token embeddings/output heads, and multi-head cross-attention. Ablating Flamingo-style $\tanh(\alpha)$ cross-attention gating~\cite{alayrac2022flamingo} reveals that un-gated cross-attention ($\alpha_{\text{eff}}{=}1$) prevents early visual gradient attenuation on $12{,}000$ training pairs.
+
+\paragraph{Multi-Stage Training and MBR Ensemble Decoding.}
+\textbf{Stage~1} pretrains the standalone text decoder ($25$ epochs); \textbf{Stage~2} trains the spatial bridge and decoder on frozen cached features with caption-safe $50\%$ H-flips (omitted when \texttt{"left"}/\texttt{"right"} appears), AdamW, label smoothing ($0.1$), and tuned EMA ($\gamma{=}0.985$); \textbf{Stage~3} unfreezes top ViT blocks on live augmented images (\texttt{RandomResizedCrop} $[0.88,1.0]$, safe H-flip, brightness/contrast $0.1$, zero hue shift) with differential learning rates. We also evaluate \textbf{Stage~4} mixed XE+SCST~\cite{rennie2017self} using training-IDF CIDEr-D+TF-IDF rewards. At inference, we average token probabilities ($0.55/0.45$) from two Stage-3 \texttt{DINOv2-Small-Reg} branches ($280{\times}280$, $d{=}512,L{=}6$ and $336{\times}336$, $d{=}384,L{=}4$) with H-flip TTA, beam search ($B{=}8$, $\text{lp}{=}0.5$, 3-gram blocking), and Minimum Bayes Risk (MBR) reranking~\cite{kumar2004minimum} under training-corpus CIDEr-D~\cite{vedantam2015cider}+TF-IDF consensus utility.

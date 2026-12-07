@@ -1,46 +1,23 @@
 # AIAA2205 图像描述期末项目
 
-本项目根据输入图片生成英文描述。最终权重 [`model/final_model.pt`](model/final_model.pt) 来自 `G1_seed2205` 第 12 轮（第 2,256 步），用于生成 2,625 张课程测试图片的预测。
-
-## 模型架构
-
-1. **图像编码。** 输入转为 RGB，短边缩放到 256，再中心裁剪到 224 并按 ImageNet 均值和标准差归一化。冻结的 ImageNet ResNet-18 提取 49 个空间位置的 512 维特征，投影到 256 维供图像注意力使用。
-2. **相似图片检索。** 对空间特征做全局平均池化和 L2 归一化，在仅含 12,000 张训练图的特征库中按余弦相似度取 Top-5，读取对应的训练描述。训练时按图片 ID 和 SHA-256 排除同图，并以 20% 的概率屏蔽该样本的全部候选。
-3. **候选编码与融合。** 一层双向 GRU 独立编码每条候选描述，每个方向的隐藏维度为 128。解码器分别对图像空间特征和候选文本 token 做注意力，用标量门控加权文本上下文。
-4. **逐词生成。** 解码器用隐藏维度为 512 的 GRUCell，结合前一词的 256 维嵌入、图像上下文和加权后的文本上下文生成下一词。推理采用 greedy 解码，屏蔽 PAD、BOS 和 UNK，生成 1–30 个正文 token。
-
-最终模型共有 16,910,444 个参数，其中 5,733,932 个参与训练。导出文件为 **95,781,231 字节**，包含图像编码器、生成器和训练检索库。详见 [模型使用说明](model/README.md) 和 [锁定记录](artifacts/final_selection.json)。
-
-## 验证结果
-
-四组实验使用同一批 2,500 张验证图片。分数是逐图计算并平均的 MiniLM 文本嵌入余弦相似度。
-
-| 方法 | 平均 MiniLM 余弦相似度 |
-| --- | ---: |
-| R0 纯检索，直接返回 Top-1 训练描述 | 0.436680377 |
-| G0 无检索生成 | 0.519223034 |
-| **G1 检索辅助生成，第 12 轮** | **0.526008427** |
-| 同一 G1 权重关闭检索 | 0.503785670 |
-
-G1 比 G0 高 **0.006785**，比同一权重关闭检索高 **0.022223**。去掉 3 张与训练集字节完全相同的验证图片后，G1 仍比 G0 高 **0.006665**。这些结果来自单个训练种子，最佳轮和最终模型均在同一验证集上选择。详见 [对比与消融记录](artifacts/phase2/comparison.json)。
-
-## 项目文件
+本项目为输入图片生成英文描述。最终模型集成了分别使用 280 和 336 像素输入的 DINOv2-S 图像编码器，并搭配从零训练的 SwiGLU–RoPE Transformer 解码器。项目报告记录的验证集 MiniLM 平均余弦相似度为 0.709080。
 
 | 路径 | 内容 |
 | --- | --- |
-| [`code/`](code/) | 训练、推理、评估代码及配置 |
-| [`model/`](model/) | 最终推理权重、模型说明和 SHA-256 |
-| [`report.pdf`](report.pdf) | 英文项目报告 |
-| [`test_predictions.csv`](test_predictions.csv) | 最终测试集预测 |
-| [`artifacts/`](artifacts/) | 模型选型、对比结果、训练指标及报告源文件 |
+| [代码](code/) | 训练、推理和评估脚本及依赖 |
+| [模型](model/) | 最终模型权重（167.98 MB）、词表和模型说明 |
+| [实验记录](experiments/) | 验证集预测、对照实验和解码搜索结果 |
+| [报告](report.pdf) | 项目报告及[LaTeX 源文件](report_build/) |
+| [测试集预测](test_predictions.csv) | 2,625 张测试图片的描述 |
 
 ## 运行推理
 
-在仓库根目录使用已安装 PyTorch 的 Python 环境。将 `path/to/images` 换成待处理的图片目录。
+安装 Git LFS 后克隆仓库。在仓库根目录执行以下命令，将图片目录换成你自己的路径。
 
 ```sh
+git lfs pull
 python -m pip install -r code/requirements.txt
-python code/train_and_predict.py predict --checkpoint model/final_model.pt --images path/to/images --device cpu --output predictions.csv
+python code/train_and_predict.py --mode predict --checkpoint model/final_model.pt --test-dir path/to/images --output predictions.csv
 ```
 
-训练、课程测试集复现和打包命令见 [代码说明](code/README.md)。使用课程数据时，从课程渠道获取资料并解压到仓库根目录的 `AIAA2205Project/`。课程原始资料、训练缓存、中间权重和 Canvas 提交 ZIP 保存在本地。实验记录中引用的部分中间文件需按对应流程重新生成。
+复现课程测试或验证时，请从课程渠道获取数据。将 `Training/`、`Validation/`、`Test/`、标签和 `Text_Embedding_Model/` 放在仓库根目录，再按[代码说明](code/README.md)运行。课程原始资料、可重新生成的特征缓存和中间权重保存在本地。

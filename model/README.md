@@ -1,18 +1,48 @@
-# AIAA2205 最终模型
+# Trained Model Checkpoints
 
-`final_model.pt` 来自 `G1_seed2205` 第 12 轮（第 2,256 步）。在全部 2,500 张验证图上的平均 MiniLM 余弦相似度为 **0.526008427**。文件为 **95,781,231 字节**，总参数 16,910,444 个，其中训练期间更新 5,733,932 个。
+## `final_model.pt` (Final Submission Checkpoint)
 
-权重 SHA-256 为 `96873caf2be58d70a87e6701f070839e8e499a6dde2a97ee3ea9d4379bd5fb6d`。
+- **File Size**: `167,983,563` bytes (`167.98 MB`, strictly `< 200,000,000` bytes).
+- **Architecture**: Two-branch Multi-Resolution Ensemble (`EnsembleCaptioningSystem`, probability-space weights `0.55 / 0.45`):
+  - **Branch 1 (`0.55` weight)**: `dinov2_small_reg` (`280x280`, `20x20=400` spatial patch tokens + `1 CLS` + `4` register tokens; top 4 ViT blocks fine-tuned end-to-end) + `SingleStreamSpatialFusion` + from-scratch `CustomTransformerDecoder` (`d_model=512`, `n_layers=6`, `n_heads=8`, `SwiGLU`, `RoPE`, `RMSNorm`, un-gated cross-attention, tied embeddings).
+  - **Branch 2 (`0.45` weight)**: `dinov2_small_reg` (`336x336`, `24x24=576` spatial patch tokens + `1 CLS` + `4` register tokens; top 4 ViT blocks fine-tuned end-to-end) + `SingleStreamSpatialFusion` + from-scratch `CustomTransformerDecoder` (`d_model=384`, `n_layers=4`, `n_heads=6`, `SwiGLU`, `RoPE`, `RMSNorm`, un-gated cross-attention, tied embeddings).
+- **Tokenizer**: From-scratch `WordTokenizer(min_freq=1)` (`2,095` tokens fitted solely on `Training_Labels.csv`; also exported to `model/vocab.json`).
+- **Default Decoding Config**: Beam Search (`beam_size=8`, `length_penalty=0.5`, `no_repeat_ngram_size=3`, `min_len=4`, `max_len=30`), Test-Time Horizontal Flip Augmentation (`tta_hflip=True`), and Minimum Bayes Risk (`use_mbr=True`, `mbr_temp=0.3`) consensus reranking over the embedded training-corpus IDF table.
+- **Verified Offline Validation Performance** (`HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`):
+  - Official `all-MiniLM-L6-v2` Mean Cosine Similarity: **`0.709080`** (vs. `0.512660` example predictions -> **+40.30% normalized gap closure**).
+  - Corpus Metrics: `CIDEr-D = 3.3024`, `BLEU-4 = 0.4300`, `ROUGE-L = 0.6437`, `BLEU-1 = 0.6473`.
 
-模型包含冻结的 ImageNet ResNet-18、图像及候选文本双路注意力、门控 GRU 生成器，以及来自 12,000 张训练图的 Top-5 检索库。检索库 SHA-256 指纹为 `8f55fc9aac5fc4e9be3d76b079bc4b91174c8c5ffd15e237576a5134616ce0b1`。图片转为 RGB，短边缩放到 256 后中心裁剪至 224，并按 ImageNet 均值及标准差归一化。解码从 BOS 以 greedy 方式生成，屏蔽 PAD、BOS 和 UNK，至少输出一个正文词，最多输出 30 个正文词。预处理、词表与解码配置保存在 checkpoint 中。
+## Offline Loading & Inference
 
-在解包后的 `Group_...` 根目录执行。先准备 `code/requirements.txt` 中的依赖。`$courseRoot` 指向本机含 `Test/` 的课程资料目录。正式 CSV 使用 CUDA、batch size 64 和 PyTorch 2.14.1+cu130 生成。
+`final_model.pt` embeds all FP16 weights, `Dinov2WithRegistersConfig` dicts, tokenizer vocabulary, decoding hyperparameters, and training-corpus IDF statistics, so it runs 100% offline:
 
-```powershell
-$courseRoot = 'C:\path\to\AIAA2205Project'
-$modelSha = '96873caf2be58d70a87e6701f070839e8e499a6dde2a97ee3ea9d4379bd5fb6d'
-conda run --no-capture-output -n torch python -u code/train_and_predict.py predict --checkpoint model/final_model.pt --split test --data-root "$courseRoot" --device cuda --batch-size 64 --expect-checkpoint-sha256 $modelSha --output test_predictions_rebuilt.csv
-conda run --no-capture-output -n torch python -u code/train_and_predict.py validate-predictions --data-root "$courseRoot" --predictions test_predictions_rebuilt.csv
+```python
+import sys
+sys.path.insert(0, "code")
+import torch
+from PIL import Image
+import torchvision.transforms.functional as TF
+from model import load_final_checkpoint, generate_captions
+
+system, decode_kwargs, mbr_metrics = load_final_checkpoint("model/final_model.pt", device=torch.device("cuda"))
+img = TF.to_tensor(Image.open("Test/test_00001.jpg").convert("RGB").resize((336, 336), Image.Resampling.BICUBIC)).unsqueeze(0).cuda()
+caption = generate_captions(
+    system,
+    img,
+    beam_size=decode_kwargs["beam_size"],
+    max_len=decode_kwargs["max_len"],
+    min_len=decode_kwargs["min_len"],
+    length_penalty=decode_kwargs["length_penalty"],
+    no_repeat_ngram_size=decode_kwargs["no_repeat_ngram_size"],
+    tta_hflip=decode_kwargs["tta_hflip"],
+    mbr_metrics=mbr_metrics,
+)[0]
+print(caption)
 ```
 
-测试 CSV 的 SHA-256 为 `8848ffd9b88f5f712a7fc900f80892014ff8cc4e8380d92a642bbff7f60826bb`。可指定 `--device cpu` 离线生成。同一份最终权重已在封锁网络的独立 CPU 进程中通过固定验证图的逐 token 核对。其余运行命令见 `code/README.md`。
+## Standalone From-Scratch Text Decoder Checkpoints
+
+Trained solely as autoregressive language models on `Training_Labels.csv` (`25` epochs):
+- `text_decoder_pretrained.pt` (`d_model=384, n_layers=4, n_heads=6, SwiGLU+RoPE`): best validation PPL **`4.80`**.
+- `text_decoder_pretrained_d320.pt` (`d_model=320, n_layers=4, n_heads=5, SwiGLU+RoPE`): best validation PPL **`4.75`**.
+- `text_decoder_pretrained_d512.pt` (`d_model=512, n_layers=6, n_heads=8, SwiGLU+RoPE`): best validation PPL **`4.85`**.

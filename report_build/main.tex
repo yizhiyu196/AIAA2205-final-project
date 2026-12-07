@@ -1,0 +1,45 @@
+% CVPR 2027 Paper Template; see https://github.com/cvpr-org/author-kit
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+%%%%%%%%% PAPER TYPE  - CAMERA-READY VERSION
+\usepackage{cvpr}              % Camera-ready version (authors visible, no review ruler)
+
+% Import additional packages in the preamble file, before hyperref
+\input{preamble}
+
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+\def\confName{CVPR}
+\def\confYear{2027}
+
+%%%%%%%%% TITLE
+\title{Multi-Resolution Self-Supervised Vision Encoders and From-Scratch SwiGLU-RoPE Transformers for Compact Image Captioning}
+
+%%%%%%%%% AUTHORS
+\author{AIAA 2205 Project Group\\
+The Hong Kong University of Science and Technology (Guangzhou)\\
+{\tt\small Group Member Names and Student IDs (Update Before Final Submission)}
+}
+
+\begin{document}
+\maketitle
+\input{sec/0_abstract}
+\input{sec/1_method}
+\input{sec/2_setup}
+\input{sec/3_results}
+\input{sec/4_analysis}
+\input{sec/5_conclusion}
+
+\clearpage
+\section*{Contribution Statement}
+All project design, implementation, controlled experiments, ablation studies, offline model packaging, test inference, and report preparation were conducted within the project team in accordance with course guidelines. Specifically, the group contributed across: (1) dataset audit, custom word/BPE tokenizer design, and Stage-1 standalone text decoder language model pretraining; (2) pure-vision encoder integration, multi-stream spatial fusion, and SwiGLU-RoPE Transformer decoder implementation; (3) multi-stage training, end-to-end partial backbone fine-tuning, SCST ablation, and decoding/MBR ensemble optimization; and (4) quantitative diagnostics, error analysis, and manuscript preparation. (Update individual member name-to-role attribution to match Canvas group registration.)
+
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+\end{document}
