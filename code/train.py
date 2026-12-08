@@ -8,6 +8,7 @@ import copy
 import csv
 import json
 import math
+import random
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -33,6 +34,7 @@ from tokenizer import build_tokenizer
 
 
 def set_seed(seed: int = 42) -> None:
+    random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
 
@@ -101,7 +103,7 @@ def evaluate_validation(
     all_refs: List[str] = []
     for batch_in, _, img_ids, refs in val_loader:
         batch_in = _move_feats_to_device(batch_in, device)
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
             preds = generate_captions(
                 system,
                 batch_in,
@@ -270,8 +272,8 @@ class FastCachedFeatureLoader:
 
 
 def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, corpus_eval: CorpusTextMetrics) -> None:
-    device = torch.device("cuda")
-    cache_dir = data_root / "experiments" / "feature_cache"
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    cache_dir = args.work_dir / "feature_cache"
     tr_df = pd.read_csv(data_root / "Training_Labels.csv")
     tokenizer = build_tokenizer(args.tok_kind, tr_df["description"], min_freq=args.min_freq, bpe_vocab_size=2048)
 
@@ -359,7 +361,7 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
     ema = ModelEMA(system, decay=args.ema_decay) if args.ema_decay > 0 else None
 
-    run_dir = data_root / "experiments" / "runs" / args.exp_name
+    run_dir = args.work_dir / "runs" / args.exp_name
     run_dir.mkdir(parents=True, exist_ok=True)
     best_cos = -1.0
     best_corp = {}
@@ -379,7 +381,7 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
             tgt = seqs[:, 1:]
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                 logits = system(feats, inp)
                 loss = F.cross_entropy(
                     logits.reshape(-1, logits.shape[-1]),
@@ -449,7 +451,7 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
     n_train_p = sum(p.numel() for p in trainable_params) / 1e6
     n_tot_p = sum(p.numel() for p in system.parameters()) / 1e6
     _append_summary_row(
-        data_root / "experiments" / "experiment_summary.csv",
+        args.work_dir / "experiment_summary.csv",
         {
             "exp_name": args.exp_name,
             "stage": "stage2_frozen",
@@ -472,7 +474,7 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
         },
     )
     _append_summary_row(
-        data_root / "experiments" / "experiment_summary.csv",
+        args.work_dir / "experiment_summary.csv",
         {
             "exp_name": args.exp_name + "_beam5",
             "stage": "stage2_frozen",
@@ -497,7 +499,7 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
 
 
 def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, corpus_eval: CorpusTextMetrics) -> None:
-    device = torch.device("cuda")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     system, _, _ = load_final_checkpoint(args.resume, device=device)
     system = system.float()
     tok = system.tokenizer
@@ -542,7 +544,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
         shuffle=True,
         num_workers=4,
         persistent_workers=True,
-        pin_memory=True,
+        pin_memory=(device.type == "cuda"),
         collate_fn=collate_raw_batch,
     )
     va_loader = DataLoader(
@@ -551,7 +553,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
         shuffle=False,
         num_workers=4,
         persistent_workers=True,
-        pin_memory=True,
+        pin_memory=(device.type == "cuda"),
         collate_fn=collate_raw_batch,
     )
 
@@ -578,7 +580,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
     ema = ModelEMA(system, decay=args.ema_decay) if args.ema_decay > 0 else None
 
-    run_dir = data_root / "experiments" / "runs" / args.exp_name
+    run_dir = args.work_dir / "runs" / args.exp_name
     run_dir.mkdir(parents=True, exist_ok=True)
     best_cos = -1.0
     best_corp = {}
@@ -604,7 +606,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
             tgt = seqs[:, 1:]
 
             if args.stage == 3:
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                     logits = system(imgs, inp)
                     loss = F.cross_entropy(
                         logits.reshape(-1, logits.shape[-1]),
@@ -614,7 +616,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
                     )
             else:
                 # Stage 4: Pure Training-IDF CIDEr/TFIDF SCST + 0.15 XE stabilizer
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                     vis_mem = system.encode_images(imgs)
                     logits_xe = system.decoder(inp, visual_memory=vis_mem)
                     xe_loss = F.cross_entropy(
@@ -625,7 +627,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
                     )
 
                 with torch.no_grad():
-                    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                    with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                         bsz = imgs.shape[0]
                         g_seqs = torch.full((bsz, 1), tok.bos_id, dtype=torch.long, device=device)
                         g_fin = torch.zeros(bsz, dtype=torch.bool, device=device)
@@ -665,7 +667,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
                         r_base = torch.tensor(corpus_eval.batch_reward(greedy_caps, refs), device=device)
                         adv = (r_samp - r_base).clamp(-0.5, 0.5)
 
-                with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+                with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
                     s_inp = samp_seqs[:, :-1]
                     s_tgt = samp_seqs[:, 1:]
                     s_logits = system.decoder(s_inp, visual_memory=vis_mem)
@@ -735,7 +737,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
     n_tot_p = sum(p.numel() for p in system.parameters()) / 1e6
     stage_label = "stage3_e2e" if args.stage == 3 else "stage4_scst"
     _append_summary_row(
-        data_root / "experiments" / "experiment_summary.csv",
+        args.work_dir / "experiment_summary.csv",
         {
             "exp_name": args.exp_name,
             "stage": stage_label,
@@ -758,7 +760,7 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
         },
     )
     _append_summary_row(
-        data_root / "experiments" / "experiment_summary.csv",
+        args.work_dir / "experiment_summary.csv",
         {
             "exp_name": args.exp_name + "_beam5_tta",
             "stage": stage_label,
@@ -784,7 +786,8 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-root", type=Path, default=Path(r"c:\Users\31132\Desktop\final project-2\AIAA2205Project"))
+    parser.add_argument("--data-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--work-dir", type=Path, help="Directory for feature caches and experiment outputs")
     parser.add_argument("--exp-name", type=str, required=True)
     parser.add_argument("--stage", type=int, choices=[2, 3, 4], default=2)
     parser.add_argument("--backbones", nargs="+", default=["convnext_tiny:224"])
@@ -826,6 +829,7 @@ def main() -> None:
     parser.add_argument("--raw-image-size", type=int, default=288)
     parser.add_argument("--override-backbone-size", type=int, default=0)
     args = parser.parse_args()
+    args.work_dir = args.work_dir or args.data_root / "experiments"
 
     set_seed(args.seed)
     minilm_eval = MiniLMSimilarityEvaluator(args.data_root / "Text_Embedding_Model", args.data_root / "Validation_Labels.csv")

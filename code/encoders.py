@@ -14,6 +14,7 @@ HF_BACKBONE_IDS = {
     "dinov2_small_reg": "facebook/dinov2-with-registers-small",
     "dinov2_base_reg": "facebook/dinov2-with-registers-base",
 }
+HF_SMALL_REGISTER_REVISION = "0d9846e56b43a21fa46d7f3f5070f0506a5795a9"
 
 DEFAULT_IMAGE_SIZES = {
     "resnet50": 224,
@@ -73,7 +74,8 @@ class VisionBackboneWrapper(nn.Module):
             self.patch_stride = 32
         elif backbone_name in HF_BACKBONE_IDS:
             if pretrained:
-                m = Dinov2WithRegistersModel.from_pretrained(HF_BACKBONE_IDS[backbone_name])
+                revision = HF_SMALL_REGISTER_REVISION if backbone_name == "dinov2_small_reg" else None
+                m = Dinov2WithRegistersModel.from_pretrained(HF_BACKBONE_IDS[backbone_name], revision=revision)
                 self.hf_config_dict = m.config.to_dict()
             else:
                 if hf_config_dict is None:

@@ -20,4 +20,4 @@ python -m pip install -r code/requirements.txt
 python code/train_and_predict.py --mode predict --checkpoint model/final_model.pt --test-dir path/to/images --output predictions.csv
 ```
 
-复现课程测试或验证时，请从课程渠道获取数据。将 `Training/`、`Validation/`、`Test/`、标签和 `Text_Embedding_Model/` 放在仓库根目录，再按[代码说明](code/README.md)运行。课程原始资料、可重新生成的特征缓存和中间权重保存在本地。
+从课程渠道获取数据后，可按[代码说明](code/README.md)使用交付权重完成推理，或运行 `python code/train_and_predict.py --mode full --data-root <课程数据目录>`，从训练集重新训练两条分支、验证、导出集成检查点并生成测试预测。每次复训生成一个单独的运行目录。代码说明记录了 336 像素分支的配置证据和复训参数。

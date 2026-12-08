@@ -225,6 +225,7 @@ __marimo__/
 # Course-provided data and local submission bundles
 /AIAA2205Project/
 /submission/
+/reproduction/
 
 # Generated outputs. Keep the report sources and published experiment summaries.
 /artifacts/audit/

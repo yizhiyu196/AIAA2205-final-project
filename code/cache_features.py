@@ -42,7 +42,7 @@ def extract_split(
         shuffle=False,
         num_workers=4,
         persistent_workers=True,
-        pin_memory=True,
+        pin_memory=(device.type == "cuda"),
         collate_fn=collate_raw_batch,
     )
     spatial_list = []
@@ -55,7 +55,7 @@ def extract_split(
         imgs = imgs.to(device, non_blocking=True)
         if hflip:
             imgs = torch.flip(imgs, dims=[-1])
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda"):
             out = encoder(imgs)
         spatial_list.append(out["spatial"].half().cpu())
         global_list.append(out["global"].half().cpu())
@@ -80,7 +80,8 @@ def extract_split(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-root", type=Path, default=Path(r"c:\Users\31132\Desktop\final project-2\AIAA2205Project"))
+    parser.add_argument("--data-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--work-dir", type=Path, help="Directory for feature caches and experiment outputs")
     parser.add_argument(
         "--specs",
         nargs="+",
@@ -98,7 +99,8 @@ def main() -> None:
     args = parser.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    cache_dir = args.data_root / "experiments" / "feature_cache"
+    work_dir = args.work_dir or args.data_root / "experiments"
+    cache_dir = work_dir / "feature_cache"
 
     for spec in args.specs:
         name, sz_str = spec.split(":")
