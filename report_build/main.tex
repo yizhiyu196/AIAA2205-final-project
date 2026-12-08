@@ -18,9 +18,9 @@
 \title{Multi-Resolution Self-Supervised Vision Encoders and From-Scratch SwiGLU-RoPE Transformers for Compact Image Captioning}
 
 %%%%%%%%% AUTHORS
-\author{AIAA 2205 Project Group\\
+\author{Yanxi Yu\textsuperscript{*} \qquad Ruiyu Liu\textsuperscript{*}\\
 The Hong Kong University of Science and Technology (Guangzhou)\\
-{\tt\small Group Member Names and Student IDs (Update Before Final Submission)}
+{\tt\small Student ID: 50035873 \qquad Student ID: 50036748}
 }
 
 \begin{document}
@@ -34,7 +34,26 @@ The Hong Kong University of Science and Technology (Guangzhou)\\
 
 \clearpage
 \section*{Contribution Statement}
-All project design, implementation, controlled experiments, ablation studies, offline model packaging, test inference, and report preparation were conducted within the project team in accordance with course guidelines. Specifically, the group contributed across: (1) dataset audit, custom word/BPE tokenizer design, and Stage-1 standalone text decoder language model pretraining; (2) pure-vision encoder integration, multi-stream spatial fusion, and SwiGLU-RoPE Transformer decoder implementation; (3) multi-stage training, end-to-end partial backbone fine-tuning, SCST ablation, and decoding/MBR ensemble optimization; and (4) quantitative diagnostics, error analysis, and manuscript preparation. (Update individual member name-to-role attribution to match Canvas group registration.)
+\noindent\textbf{*Equal Contribution:} Yanxi Yu (Student ID: 50035873) and Ruiyu Liu (Student ID: 50036748) contributed equally to this project.
+
+\smallskip
+\noindent\textbf{Yanxi Yu (50035873):} Conducted dataset auditing and train/validation/test split integrity checks; implemented from-scratch word-level (\texttt{min\_freq}$\in\{1,2\}$) and Byte-Level BPE tokenizers (\texttt{code/tokenizer.py}, \texttt{code/dataset.py}); trained Stage-1 standalone autoregressive text decoders (\texttt{code/train\_text\_decoder.py}); implemented the 2-layer Bahdanau LSTM baseline and custom Pre-RMSNorm SwiGLU--RoPE Transformer decoders with cross-attention gating and Stage-1 LM-initialization ablations (\texttt{code/decoders.py}, \texttt{exp01}--\texttt{exp04}); and drafted the Abstract, Method, Experimental Setup, and Results sections.
+
+\smallskip
+\noindent\textbf{Ruiyu Liu (50036748):} Integrated pure-vision encoders and frozen feature caching (\texttt{code/encoders.py}, \texttt{code/cache\_features.py}); implemented single-stream spatial bridges and spatially aligned gated dual-encoder fusion (\texttt{code/fusion.py}); executed Stage-2 backbone/resolution scaling, Stage-3 partial ViT end-to-end fine-tuning, and Stage-4 SCST ablations (\texttt{code/train.py}, \texttt{exp05}--\texttt{exp08}); developed multi-resolution probability ensembling, H-flip TTA, training-IDF MBR consensus reranking, and offline FP16 checkpoint packaging/test inference (\texttt{code/model.py}, \texttt{code/decode\_search.py}, \texttt{code/train\_and\_predict.py}); generated diagnostic figures (\texttt{code/generate\_report\_figures.py}); and drafted the Analysis and Conclusion sections.
+
+\smallskip
+\noindent\textbf{Joint Work:} Both authors jointly designed the experimental roadmap, audited validation metrics (\texttt{code/metrics.py}) and ablation logs, verified strict compliance with zero-pretrained-decoder and offline checkpoint rules, and proofread the final manuscript.
+
+\section*{AI Usage Declaration}
+In accordance with course policy, we declare the use of \textbf{Google Antigravity} (an agentic AI coding and research assistant powered by \textbf{Gemini}) during project development and report preparation:
+\begin{itemize}
+    \item \textbf{Concrete Purposes:} (1)~Inspecting dataset statistics, evaluation scripts, and local GPU/CUDA resources; (2)~assisting with modular PyTorch implementation and debugging (\texttt{code/*.py}) for custom tokenizers, vision-encoder wrappers, spatial fusion modules, from-scratch LSTM/SwiGLU--RoPE decoders, multi-stage training, and MBR decoding; (3)~automating local training/ablation job execution, CSV/JSON metric logging, and Matplotlib figure plotting; and (4)~assisting with \LaTeX{} manuscript drafting, experimental log cross-checking, and factual revision.
+    \item \textbf{Rule Compliance:} No external LLM/VLM API or pretrained text decoder was used to generate or rewrite any training, validation, or test captions. All $2{,}625$ predictions in \texttt{test\_predictions.csv} were generated strictly offline by our locally trained PyTorch checkpoint (\texttt{model/final\_model.pt}).
+    \item \textbf{Representative Prompts Used (translated from our original Chinese instructions):}
+    \emph{Prompt~1 (End-to-end development \& experiments):} ``Thoroughly read the task instructions, dataset, grading criteria, and existing code in the project directory; autonomously design, train, validate, and iteratively optimize an image captioning model in the local Conda \texttt{torch} environment using a pretrained image encoder and a strictly from-scratch text decoder trained only on the training split (never tune on the test set); log all configurations, validation metrics, and checkpoints; and write an accurate English report grounded strictly in real experimental data.''
+    \emph{Prompt~2 (Report audit \& factual revision):} ``Audit and revise the project report and its \LaTeX{} source without altering model code or experimental results: add author names and student IDs, an equal-contribution statement, and a truthful AI usage declaration; verify and correct the Page-4 resolution comparison ($0.6008{\to}0.6083$, $+0.0075$ and joint regularization context), the non-monotonic Beam-5 dip in decoding analysis, unified \texttt{ResNet-50+2L-LSTM} Greedy ($0.5680$) vs.\ Beam-5 ($0.5701$) baseline descriptions with explicit Validation Score labeling for $0.709080$, and evidence-backed offline FP16 checkpoint reload claims.''
+\end{itemize}
 
 {
     \small

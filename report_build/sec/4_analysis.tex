@@ -9,16 +9,16 @@
 \end{figure*}
 
 \paragraph{Distribution Shift and Category Breakdown.}
-Figure~\ref{fig:diag}(a) and Table~\ref{tab:cats} analyze all $2{,}500$ validation images. Compared to \texttt{ResNet50+LSTM}, our Final Ensemble lifts median similarity from $0.573$ to $0.728$, more than doubles near-exact matches ($\cos{\ge}0.80$: $16.52\%{\to}37.24\%$, $p_{90}{=}1.000$), and cuts severe errors ($\cos{<}0.30$) by $3.4\times$ ($12.80\%{\to}3.76\%$). The largest gain occurs on \emph{Person/Action} scenes ($+0.1670$, $n{=}1{,}124$), where dense DINOv2 patch tokens capture human posture, attire, and tool interactions missed by global CNN pooling.
+Figure~\ref{fig:diag}(a) and Table~\ref{tab:cats} analyze all $2{,}500$ validation images. Against \texttt{ResNet50+LSTM} Greedy ($0.5680$; Beam-5 $0.5701$ in Table~\ref{tab:main}), our Final Ensemble ($0.7091$ Validation Score) lifts median similarity ($0.573{\to}0.728$), doubles near-exact matches ($\cos{\ge}0.80$: $16.52\%{\to}37.24\%$, $p_{90}{=}1.000$), and cuts severe errors ($\cos{<}0.30$) $3.4\times$ ($12.80\%{\to}3.76\%$). \emph{Person/Action} gains most ($+0.1670$, $n{=}1{,}124$), as dense DINOv2 tokens capture posture and tools missed by global CNN pooling.
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Validation MiniLM cosine breakdown across semantic categories} (keyword-matched on \texttt{Validation\_Labels.csv}).}
+\caption{\textbf{Validation MiniLM cosine by category} (\texttt{ResNet50+LSTM} Greedy vs.\ Final Ensemble).}
 \label{tab:cats}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-Semantic Category & Count & LSTM Base & Final Ens & Gain ($\Delta$) \\
+Semantic Category & Count & LSTM (Grd) & Final Ens & Gain ($\Delta$) \\
 \midrule
 Person / Action & 1,124 & 0.4944 & \textbf{0.6615} & \textbf{+0.1670} \\
 Indoor / Furniture & 484 & 0.5930 & \textbf{0.7371} & +0.1441 \\
@@ -33,7 +33,7 @@ Vehicle / Transport & 516 & 0.6479 & \textbf{0.7546} & +0.1067 \\
 \end{table}
 
 \paragraph{Decoding Consensus and Error Taxonomy.}
-Figure~\ref{fig:diag}(b) shows that while a single Stage-3 model peaks at $B{=}3$ ($0.7052$), combining $280{\times}280$ and $336{\times}336$ branches scales monotonically from greedy ($0.7030$) through Beam-5+TTA ($0.7077$) to Beam-8+TTA+MBR (\textbf{0.7091}, CIDEr \textbf{3.3024}), as training-IDF Bayes risk suppresses rare beam hallucinations. Figure~\ref{fig:qual} highlights two clear strengths (\texttt{validation\_01822}, \texttt{validation\_01538}: accurate action, attire, and object recovery) alongside two remaining failure modes: severe clutter with small toys (\texttt{validation\_00588}) and tight framing/occlusion (\texttt{validation\_00652}, shopping bags inside a train).
+Figure~\ref{fig:diag}(b) shows the single Stage-3 model peaks at $B{=}3$ ($0.7052$), whereas the $280{\times}280{+}336{\times}336$ ensemble rises from Greedy ($0.7030$) and Greedy+TTA ($0.7048$) to Beam-3 ($0.7074$), dips at unaugmented Beam-5 ($0.7069$), recovers with Beam-5+TTA ($0.7077$), and peaks in this set under Beam-8+TTA+MBR (\textbf{0.7091} validation score, \textbf{3.3024} CIDEr-D) via IDF Bayes risk filtering. Figure~\ref{fig:qual} shows accurate action/attribute recovery (\texttt{validation\_01822}, \texttt{01538}) alongside clutter/toy (\texttt{00588}) and tight indoor occlusion errors (\texttt{00652}).
 
-\paragraph{Resolution Scaling and Offline FP16 Fidelity.}
-Increasing input resolution consistently improves dense visual grounding across architectures: \texttt{ConvNeXt-T} ($224{\to}288$) gains $+0.0027$ ($0.6008{\to}0.6083$ with tuned regularization), and \texttt{DINOv2-Small-Reg} gains $+0.0060$ ($224{\to}280$: $0.6836{\to}0.6896$) and a further $+0.0041$ zero-shot when evaluated at $336{\times}336$ ($576$ patches) prior to Stage-3 adaptation ($0.6984$). Finally, compressing the two-branch ensemble into FP16 (\texttt{167,983,563} bytes) and reloading offline (\texttt{HF\_HUB\_OFFLINE=1}) reproduces \textbf{0.709080} validation MiniLM similarity to six decimal places with zero precision degradation, generating $2{,}306$ unique descriptions across all $2{,}625$ test images (mean length $10.02$ words).
+\paragraph{Resolution Scaling and Offline Verification.}
+Resolution aids grounding when regularization is controlled. Moving from initial \texttt{ConvNeXt-T@224} ($0.5835$) to \texttt{ConvNeXt-T@288} ($0.6083$, Table~\ref{tab:main}) combines EMA/regularization, un-gated vanilla Transformer, and resolution changes; under matched vanilla Transformer and regularization ($\gamma_{\text{EMA}}{=}0.985$, wd $0.04$, dropout $0.22$), $224{\to}288$ gains $+0.0075$ ($0.6008{\to}0.6083$). \texttt{DINOv2-S-Reg} gains $+0.0060$ ($224{\to}280$: $0.6836{\to}0.6896$, Beam-5) and hits $0.6937$ (Beam-3) zero-shot at $336{\times}336$ ($576$ patches) before Stage-3 tuning ($0.6984$). Because branch \texttt{best.pt} files are already saved in FP16, packaging them into \texttt{final\_model.pt} (\texttt{167,983,563} bytes) and reloading offline (\texttt{HF\_HUB\_OFFLINE=1}) reproduces the \textbf{0.709080 Validation Set} MiniLM score (pure-FP32 vs.\ FP16 was not separately benchmarked), generating $2{,}306$ unique captions (mean $10.02$ words) on the $2{,}625$ unlabeled Test images.
