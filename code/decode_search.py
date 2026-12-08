@@ -30,6 +30,7 @@ def evaluate_decode_config(
     val_loader: DataLoader,
     minilm_eval: MiniLMSimilarityEvaluator,
     corpus_eval: CorpusTextMetrics,
+    device: torch.device,
     beam_size: int,
     length_penalty: float,
     no_repeat_ngram_size: int,
@@ -40,9 +41,10 @@ def evaluate_decode_config(
     t0 = time.time()
     all_ids, all_preds, all_refs = [], [], []
     mbr = corpus_eval if use_mbr else None
+    amp_ctx = torch.amp.autocast(device.type, dtype=torch.bfloat16, enabled=device.type == "cuda")
     for imgs, _, img_ids, refs in val_loader:
-        imgs = imgs.cuda(non_blocking=True)
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        imgs = imgs.to(device, non_blocking=True)
+        with amp_ctx:
             preds = generate_captions(
                 system,
                 imgs,
@@ -66,7 +68,7 @@ def evaluate_decode_config(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-root", type=Path, default=Path(r"c:\Users\31132\Desktop\final project-2\AIAA2205Project"))
+    parser.add_argument("--data-root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--checkpoints", nargs="+", required=True)
     parser.add_argument("--weights", nargs="+", type=float, default=None)
     parser.add_argument("--image-size", type=int, default=288)
@@ -74,8 +76,8 @@ def main() -> None:
     parser.add_argument("--mode", type=str, choices=["search", "eval_single"], default="search")
     args = parser.parse_args()
 
-    device = torch.device("cuda")
-    minilm_eval = MiniLMSimilarityEvaluator(args.data_root / "Text_Embedding_Model", args.data_root / "Validation_Labels.csv")
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    minilm_eval = MiniLMSimilarityEvaluator(args.data_root / "Text_Embedding_Model", args.data_root / "Validation_Labels.csv", device=device)
     tr_df = pd.read_csv(args.data_root / "Training_Labels.csv")
     corpus_eval = CorpusTextMetrics(tr_df["description"])
 
@@ -98,7 +100,7 @@ def main() -> None:
         shuffle=False,
         num_workers=4,
         persistent_workers=True,
-        pin_memory=True,
+        pin_memory=(device.type == "cuda"),
         collate_fn=collate_raw_batch,
     )
 
@@ -128,7 +130,7 @@ def main() -> None:
 
     for name, bsz, lp, ngr, tta, mbr in configs:
         val_cos, corp, v_ids, v_preds, el = evaluate_decode_config(
-            system, va_loader, minilm_eval, corpus_eval, bsz, lp, ngr, tta, mbr
+            system, va_loader, minilm_eval, corpus_eval, device, bsz, lp, ngr, tta, mbr
         )
         print(
             f"[Decode {name:20s}] val_cos={val_cos:.6f} | CIDEr={corp['cider_d']:.4f} | "
@@ -166,6 +168,7 @@ def main() -> None:
             "no_repeat_ngram_size": best_cfg["no_repeat_ngram_size"],
             "tta_hflip": best_cfg["tta_hflip"],
             "use_mbr": best_cfg["use_mbr"],
+            "mbr_temp": 0.3,
             "image_size": args.image_size,
         }
         size_b = export_final_checkpoint(

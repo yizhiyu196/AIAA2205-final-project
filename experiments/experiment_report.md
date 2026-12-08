@@ -3,7 +3,7 @@
 All experiments strictly respect the project data split and model rules:
 - Training & tokenization/vocabulary/IDF fitting used **only** `Training/` (12,000 images) and `Training_Labels.csv`.
 - Evaluation & model selection used **Validation** (`Validation/` + `Validation_Labels.csv`, 2,500 images) with the frozen `all-MiniLM-L6-v2` mean cosine similarity metric (`MiniLMSimilarityEvaluator`) plus training-IDF n-gram diagnostics (`CorpusTextMetrics`).
-- Test images (`Test/`, 2,625 images) were used **only once** for final offline inference (`test_predictions.csv`).
+- Test images (`Test/`, 2,625 images) were used only for final offline inference (`test_predictions.csv`, never for tuning).
 
 ## 1. Contextual & Stage-1 Text Decoder Baselines
 
@@ -19,6 +19,11 @@ Stage-1 Standalone Text Decoder LM (`CustomTransformerDecoder`, `SwiGLU+RoPE`, 2
 - `d=512, L=6, H=8`: Val PPL = `4.85` (`model/text_decoder_pretrained_d512.pt`)
 
 ## 2. Stage-2 Architecture, Tokenizer, Decoder & Backbone Ablations (Frozen Vision Encoders)
+
+Hyperparameter regimes across Stage 2 (batch size `128`, label smoothing `0.1`, except `0.0` in `exp01`–`exp02`):
+- `exp01`–`exp03c` (30 ep): `wd=0.02`, `dropout=0.15`, `drop_path=0.05` (`lr=5e-4`, `ema=0.0` in `exp01`; `lr=4e-4`, `ema=0.0` in `exp02`; `ema=0.998` in `exp03`).
+- `exp04a`–`exp06c` (20–26 ep, incl. `exp05d`): `lr=4e-4`, `wd=0.04`, `dropout=0.22`, `drop_path=0.08`, `ema=0.985`.
+- `exp06d` (20 ep, `d=512, L=6`): `lr=3e-4`, `wd=0.05`, `dropout=0.25`, `drop_path=0.10`, `ema=0.985`.
 
 | Experiment | Vision Encoder(s) | Fusion / Decoder | Tokenizer (V) | Decode | Val MiniLM Cos | CIDEr-D | BLEU-4 | ROUGE-L |
 |---|---|---|---|---|---:|---:|---:|---:|
@@ -42,15 +47,23 @@ Stage-1 Standalone Text Decoder LM (`CustomTransformerDecoder`, `SwiGLU+RoPE`, 2
 | `exp06c` | DINOv2-S@280 + SwinV2@256 | Gated Spatial Dual (`d=384,L=4`) | Word mf=1 (2095) | Beam-5 | 0.675263 | 2.8935 | 0.3901 | 0.6122 |
 | `exp06d` | DINOv2-Small-Reg @ 280 | SwiGLU+RoPE Un-Gated (`d=512,L=6`) | Word mf=1 (2095) | Beam-5 | 0.693780 | 3.0537 | 0.4074 | 0.6269 |
 
+Zero-shot `exp05d` evaluation at `336x336` (`Beam-3, lp=0.7`) prior to Stage-3 fine-tuning: `0.693721` (`bs=64`, CIDEr-D `3.0303`) / `0.693802` (`bs=32`, CIDEr-D `3.0320`).
+
 ## 3. Stage-3 End-to-End Fine-Tuning, Stage-4 SCST, and Final Ensemble
 
 | Experiment | Stage / Method | Checkpoint Size (MB) | Decode | Val MiniLM Cos | CIDEr-D | BLEU-4 | ROUGE-L |
 |---|---|---:|---|---:|---:|---:|---:|
-| `exp07a` | Stage-3 E2E DINOv2-Base@280 (`d=320,L=4`) | 191.61 | Beam-3 (`lp=0.3`) | **0.705205** | 3.0765 | 0.4124 | 0.6325 |
+| `exp07a` | Stage-3 E2E DINOv2-Base@280 (`d=320,L=4`) | 191.61 | Beam-3 (`lp=0.3` / `lp=0.7`) | **0.705205** / 0.704976 | 3.0765 / 3.0885 | 0.4124 / 0.4143 | 0.6325 / 0.6326 |
 | `exp07b` | Stage-3 E2E DINOv2-Small@280 (`d=512,L=6`) | 101.66 | Beam-5+TTA | 0.699560 | 3.1213 | 0.4148 | 0.6317 |
 | `exp07c` | Stage-3 E2E SwinV2-Tiny@256 (`d=384,L=4`) | 79.97 | Beam-5+TTA | 0.624513 | 2.5227 | 0.3429 | 0.5731 |
-| `exp07d` | Stage-3 E2E DINOv2-Small@336 (`d=384,L=4`) | 68.10 | Beam-5+TTA | 0.698404 | 3.0841 | 0.4114 | 0.6310 |
+| `exp07d` | Stage-3 E2E DINOv2-Small@336 (`d=384,L=4`) | 68.10 | Beam-3 (`lp=0.7`) / Beam-5+TTA | 0.697690 / 0.698404 | 3.0582 / 3.0841 | 0.4113 / 0.4114 | 0.6301 / 0.6310 |
 | `exp08a` | Stage-4 SCST on `exp07a` (rejected) | 191.61 | Beam-3 (`lp=0.7`) | 0.701828 | 3.0885 | 0.4133 | 0.6324 |
 | `exp08b` | Stage-4 SCST on `exp07b` (rejected) | 101.66 | Beam-3 (`lp=0.7`) | 0.697884 | 3.0850 | 0.4122 | 0.6286 |
 | `ens_b_c` | Ensemble(`exp07b` + `exp07c`, 0.82/0.18) | 181.63 | Beam-5+TTA (`lp=0.3`) | 0.701827 | 3.1555 | 0.4135 | 0.6346 |
 | **`Final`** | **Multi-Res Ensemble(`exp07b@280` + `exp07d@336`, 0.55/0.45)** | **167.98** | **Beam-8+LP0.5+TTA+MBR** | **0.709080** | **3.3024** | **0.4300** | **0.6437** |
+
+## 4. Reproduction, Precision/Device Audit & Retraining (`2026-12-08`)
+
+Full audit logs are recorded in `experiments/verification_report.json`, `experiments/verification_summary.md`, and `experiments/reproduction_full_seed42/`:
+- **Offline raw-image verification of `model/final_model.pt`**: CUDA `bfloat16` (`--batch-size 64`) reproduces `0.709080` (`2,500 / 2,500` exact match with `experiments/final_val_predictions.csv`); at `--batch-size 32`, `cuda_bf16` = `0.708857` (`2,483 / 2,500`), `cuda_fp16` = `0.708520` (`2,413 / 2,500`), `cuda_fp32` = `0.708448` (`2,414 / 2,500`), and 200-image CPU `float32` matches `cuda_fp32` `200 / 200` and `cuda_bf16` `195 / 200`. Pre-export vs post-export parity is `2,500 / 2,500`.
+- **Full `--mode full` retraining (`seed=42`, reconstructed `exp07d` 8-epoch schedule)**: Retrained `exp07b` (`0.699899` B3 FP32-EMA / `0.698621` B3 FP16 reload) + `exp07d` (`0.696966` B3 FP32-EMA / `0.696774` B3 FP16 reload) ensemble reaches **`0.708761`** (`CIDEr-D=3.3072`, `BLEU-4=0.4301`, `ROUGE-L=0.6427`). The stronger historical `model/final_model.pt` (`0.709080`) is retained for final test inference (`test_predictions.csv`, `2,625` rows, `2,306` unique captions, byte-identical to historical).

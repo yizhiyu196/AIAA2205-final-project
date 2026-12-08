@@ -20,7 +20,7 @@ Example Predictions CSV & -- & -- & 0.5127 & 0.706 & 0.112 & 0.417 \\
 ResNet-50 + 2L-LSTM & 66.6 & B5 & 0.5701 & 1.917 & 0.278 & 0.528 \\
 ResNet-50 + Vanilla TF & 73.0 & B5 & 0.5794 & 2.054 & 0.291 & 0.533 \\
 ConvNeXt-T@288 + TF & 80.0 & B5 & 0.6083 & 2.342 & 0.323 & 0.559 \\
-SwinV2-T@256 + TF (S2 / S3) & 80.0 & B5+T & 0.6245 & 2.523 & 0.343 & 0.573 \\
+Stage-3 SwinV2-T@256 & 80.0 & B5+T & 0.6245 & 2.523 & 0.343 & 0.573 \\
 DINOv2-S@224 + SwiGLU & 68.0 & B5 & 0.6836 & 2.946 & 0.396 & 0.620 \\
 DINOv2-S@280 + SwiGLU & 68.1 & B5 & 0.6896 & 3.044 & 0.406 & 0.627 \\
 DINOv2-S@280 ($d512,L6$) & 101.7 & B5 & 0.6938 & 3.054 & 0.407 & 0.627 \\
@@ -46,7 +46,7 @@ Ens(DINO-S + SwinV2) & 181.6 & B5+T & 0.7018 & 3.156 & 0.414 & 0.635 \\
 \paragraph{Controlled Design Ablations.}
 Table~\ref{tab:abl} summarizes four key findings:
 (1)~\emph{Tokenizer}: \texttt{Word(mf=1)} ($0.5835$) beats \texttt{mf=2} ($0.5804$) and BPE ($0.5780$) by avoiding subword fragmentation on short captions.
-(2)~\emph{EMA \& Gating}: Reducing $\gamma_{\text{EMA}}$ ($0.998{\to}0.985$) with stronger weight decay ($0.04$) boosts \texttt{ConvNeXt@224} from $0.5835$ to $0.6008$, and removing the $\tanh(0.25)$ cross-attention gate lifts SwiGLU--RoPE from $0.5795$ to $0.6056$ (vs.\ $0.5930$ when initializing from Stage-1 LM weights, whose text-only priors slow early visual grounding).
+(2)~\emph{EMA, Regularization \& Gating}: \texttt{exp03b}$\to$\texttt{exp04a} ($0.5835{\to}0.6008$) jointly changed regularization ($\gamma_{\text{EMA}}$ $0.998{\to}0.985$, wd $0.02{\to}0.04$, drop $0.15{\to}0.22$) and the decoder (gated SwiGLU--RoPE to un-gated Vanilla TF); tuned regularization alone on gated SwiGLU--RoPE (\texttt{exp04b}) gave $0.5795$, while removing the $\tanh(0.25)$ gate lifted it to $0.6056$ (vs.\ $0.5930$ with LM-Init).
 (3)~\emph{Fusion}: Spatially aligned gated fusion ($0.6762$) beats naive concatenation ($0.6745$), though frozen ImageNet streams still dilute frozen DINOv2 ($0.6896$).
 (4)~\emph{SCST}: Single-reference CIDEr/TF-IDF RL slightly lowers MiniLM similarity ($0.7050{\to}0.7018$) via surface-form overfitting, so Stage-3 weights are kept.
 
@@ -72,8 +72,8 @@ Group & Variant & MiniLM & CIDEr & BLEU4 \\
  & Gated (DINO-S + SwinV2) & 0.6753 & 2.894 & 0.390 \\
  & \textbf{Gated (DINO-S + ConvNeXt)} & \textbf{0.6762} & \textbf{2.875} & \textbf{0.389} \\
 \midrule
-\multirow{2}{*}{SCST (B3)} & Stage-3 DINOv2-B@280 & \textbf{0.7050} & \textbf{3.092} & 0.414 \\
- & + Stage-4 CIDEr/TF-IDF SCST & 0.7018 & 3.089 & 0.413 \\
+\multirow{2}{*}{SCST (B3)} & Stage-3 DINOv2-B@280 & \textbf{0.7050} & \textbf{3.089} & 0.414 \\
+ & + Stage-4 CIDEr/TF-IDF SCST & 0.7018 & 3.088 & 0.413 \\
 \bottomrule
 \end{tabular}%
 }

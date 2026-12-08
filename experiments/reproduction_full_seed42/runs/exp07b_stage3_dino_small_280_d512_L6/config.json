@@ -1,0 +1,105 @@
+{
+  "data_root": "C:\\Users\\31132\\Desktop\\final project-2\\AIAA2205Project",
+  "work_dir": "C:\\Users\\31132\\Desktop\\final project-2\\AIAA2205Project\\reproduction\\run-7p2sbril\\experiments",
+  "exp_name": "exp07b_stage3_dino_small_280_d512_L6",
+  "stage": 3,
+  "backbones": [
+    "convnext_tiny:224"
+  ],
+  "fusion": "single",
+  "decoder_kind": "transformer",
+  "d_model": 384,
+  "n_layers": 4,
+  "n_heads": 6,
+  "pos_type": "rope",
+  "ffn_type": "swiglu",
+  "gated_cross_attn": true,
+  "tok_kind": "word",
+  "min_freq": 1,
+  "lm_init": "",
+  "use_hflip": true,
+  "epochs": 10,
+  "batch_size": 32,
+  "grad_accum": 2,
+  "lr": 6e-05,
+  "lr_backbone": 1.5e-05,
+  "weight_decay": 0.02,
+  "dropout": 0.15,
+  "drop_path": 0.05,
+  "label_smoothing": 0.1,
+  "ema_decay": 0.99,
+  "eval_every": 2,
+  "seed": 42,
+  "resume": "C:\\Users\\31132\\Desktop\\final project-2\\AIAA2205Project\\reproduction\\run-7p2sbril\\experiments\\runs\\exp06d_dino_small_280_d512_L6\\best.pt",
+  "unfreeze_1": 4,
+  "unfreeze_2": 1,
+  "raw_image_size": 280,
+  "override_backbone_size": 0,
+  "effective_arch_config": {
+    "arch_type": "single_system",
+    "encoder_cfg": {
+      "backbone_name": "dinov2_small_reg",
+      "image_size": 280,
+      "out_dim": 384,
+      "grid_hw": [
+        20,
+        20
+      ]
+    },
+    "fusion_type": "single",
+    "decoder_cfg": {
+      "arch_kind": "transformer",
+      "vocab_size": 2095,
+      "d_model": 512,
+      "n_layers": 6,
+      "n_heads": 8,
+      "dropout": 0.25,
+      "drop_path": 0.1,
+      "pos_type": "rope",
+      "ffn_type": "swiglu",
+      "gated_cross_attn": false,
+      "max_seq_len": 64,
+      "pad_id": 0,
+      "bos_id": 1,
+      "eos_id": 2,
+      "unk_id": 3
+    },
+    "d_model": 512
+  },
+  "effective_weight_decay": 0.02,
+  "precision": "cuda_bfloat16_autocast",
+  "env_info": {
+    "python": "3.10.18",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "transformers": "4.51.3",
+    "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "cuda_available": true,
+    "precision": "cuda_bfloat16_autocast"
+  },
+  "init_val_beam3": {
+    "val_minilm_cos": 0.6945837140083313,
+    "bleu1": 0.6396247172170552,
+    "bleu4": 0.4070100150286424,
+    "rouge_l": 0.6276602827750772,
+    "cider_d": 3.0470935167192925,
+    "tfidf_cos": 0.4274639556492939
+  },
+  "best_fp32_ema_beam3_cos": 0.6998993754386902,
+  "fp16_reload_beam3_cos": 0.6984357833862305,
+  "fp16_reload_beam3_metrics": {
+    "bleu1": 0.6436170566195993,
+    "bleu4": 0.41255207981801856,
+    "rouge_l": 0.6304751205685665,
+    "cider_d": 3.0955243933233283,
+    "tfidf_cos": 0.429999788933563
+  },
+  "fp16_reload_beam5_tta_cos": 0.7005776166915894,
+  "fp16_reload_beam5_tta_metrics": {
+    "bleu1": 0.6429131701239331,
+    "bleu4": 0.4137340523060765,
+    "rouge_l": 0.633574551816139,
+    "cider_d": 3.128658856477779,
+    "tfidf_cos": 0.43254355715102266
+  }
+}

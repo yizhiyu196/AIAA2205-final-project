@@ -1,0 +1,9 @@
+exp_name,stage,backbones,fusion,decoder,tokenizer,vocab_size,lm_init,decode_mode,val_minilm_cos,bleu1,bleu4,rouge_l,cider_d,tfidf_cos,trainable_params_M,total_params_M,elapsed_s
+exp06d_dino_small_280_d512_L6,stage2_frozen,dinov2_small_reg:280,single,"transformer(d=512,L=6,swiglu,rope)",word(mf=1),2095,False,greedy,0.690125,0.6259,0.3911,0.6219,2.9511,0.4181,27.78,49.83,1063.2
+exp06d_dino_small_280_d512_L6_beam5,stage2_frozen,dinov2_small_reg:280,single,"transformer(d=512,L=6,swiglu,rope)",word(mf=1),2095,False,beam5(lp=0.7),0.694673,0.6381,0.4071,0.6272,3.0512,0.4272,27.78,49.83,1063.2
+exp05d_dinov2_small_280,stage2_frozen,dinov2_small_reg:280,single,"transformer(d=384,L=4,swiglu,rope)",word(mf=1),2095,False,greedy,0.682996,0.6259,0.3929,0.6187,2.9177,0.4126,11.00,33.06,607.3
+exp05d_dinov2_small_280_beam5,stage2_frozen,dinov2_small_reg:280,single,"transformer(d=384,L=4,swiglu,rope)",word(mf=1),2095,False,beam5(lp=0.7),0.689202,0.6307,0.4042,0.6263,3.0302,0.4229,11.00,33.06,607.3
+exp07b_stage3_dino_small_280_d512_L6,stage3_e2e,dinov2_small_reg,single,transformer(d=512),word,2095,resumed,beam3(lp=0.7),0.699899,0.6452,0.4145,0.6320,3.1161,0.4315,34.88,49.83,1596.6
+exp07b_stage3_dino_small_280_d512_L6_beam5_tta,stage3_e2e,dinov2_small_reg,single,transformer(d=512),word,2095,resumed,beam5+tta_hflip,0.700578,0.6429,0.4137,0.6336,3.1287,0.4325,34.88,49.83,1596.6
+exp07d_stage3_dino_small_336_d384,stage3_e2e,dinov2_small_reg,single,transformer(d=384),word,2095,resumed,beam3(lp=0.7),0.696966,0.6378,0.4111,0.6306,3.0665,0.4288,18.10,33.06,1521.1
+exp07d_stage3_dino_small_336_d384_beam5_tta,stage3_e2e,dinov2_small_reg,single,transformer(d=384),word,2095,resumed,beam5+tta_hflip,0.697432,0.6375,0.4136,0.6314,3.1007,0.4314,18.10,33.06,1521.1

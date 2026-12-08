@@ -1,0 +1,82 @@
+{
+  "env_info": {
+    "python": "3.10.18",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "transformers": "4.51.3",
+    "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "precision": "cuda_bfloat16_autocast"
+  },
+  "seed": 42,
+  "checkpoint_bytes": 167983563,
+  "decode_kwargs": {
+    "beam_size": 8,
+    "length_penalty": 0.5,
+    "min_len": 4,
+    "max_len": 30,
+    "no_repeat_ngram_size": 3,
+    "tta_hflip": true,
+    "use_mbr": true,
+    "mbr_temp": 0.3,
+    "image_size": 336
+  },
+  "ensemble_weights": [
+    0.55,
+    0.45
+  ],
+  "branch_validation_metrics": {
+    "exp07b_stage3_dino_small_280_d512_L6": {
+      "beam3_lp0.7": {
+        "val_minilm_cos": 0.698620617389679,
+        "bleu1": 0.6433868149251719,
+        "bleu4": 0.4125915786718507,
+        "rouge_l": 0.6302487308946376,
+        "cider_d": 3.0970077980650763,
+        "tfidf_cos": 0.4299761414567509
+      },
+      "final_preset": {
+        "val_minilm_cos": 0.7001814246177673,
+        "bleu1": 0.6428902292143149,
+        "bleu4": 0.4141185405650737,
+        "rouge_l": 0.6338161669294943,
+        "cider_d": 3.130061059365633,
+        "tfidf_cos": 0.4330714031666641
+      }
+    },
+    "exp07d_stage3_dino_small_336_d384": {
+      "beam3_lp0.7": {
+        "val_minilm_cos": 0.6967737078666687,
+        "bleu1": 0.6370880745999461,
+        "bleu4": 0.41073909841073025,
+        "rouge_l": 0.6302606795433782,
+        "cider_d": 3.0678833931513423,
+        "tfidf_cos": 0.42883049824649094
+      },
+      "final_preset": {
+        "val_minilm_cos": 0.6994287967681885,
+        "bleu1": 0.638089583588744,
+        "bleu4": 0.4160714549447295,
+        "rouge_l": 0.6339176119673291,
+        "cider_d": 3.129642075979335,
+        "tfidf_cos": 0.43490694688670184
+      }
+    }
+  },
+  "pre_post_export_exact_64": {
+    "matched": 64,
+    "total": 64
+  },
+  "final_ensemble_validation": {
+    "val_minilm_cos": 0.7087613344192505,
+    "bleu1": 0.647103621871997,
+    "bleu4": 0.4300728596390785,
+    "rouge_l": 0.642705388089073,
+    "cider_d": 3.3071581106108656,
+    "tfidf_cos": 0.44908208693568924
+  },
+  "test_csv_summary": {
+    "rows": 2625,
+    "unique_captions": 2319,
+    "mean_words": 10.03047619047619
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "data_root": "C:\\Users\\31132\\Desktop\\final project-2\\AIAA2205Project",
+  "work_dir": "C:\\Users\\31132\\Desktop\\final project-2\\AIAA2205Project\\reproduction\\run-7p2sbril\\experiments",
+  "exp_name": "exp05d_dinov2_small_280",
+  "stage": 2,
+  "backbones": [
+    "dinov2_small_reg:280"
+  ],
+  "fusion": "single",
+  "decoder_kind": "transformer",
+  "d_model": 384,
+  "n_layers": 4,
+  "n_heads": 6,
+  "pos_type": "rope",
+  "ffn_type": "swiglu",
+  "gated_cross_attn": false,
+  "tok_kind": "word",
+  "min_freq": 1,
+  "lm_init": "",
+  "use_hflip": true,
+  "epochs": 22,
+  "batch_size": 128,
+  "grad_accum": 1,
+  "lr": 0.0004,
+  "lr_backbone": 1.5e-05,
+  "weight_decay": 0.04,
+  "dropout": 0.22,
+  "drop_path": 0.08,
+  "label_smoothing": 0.1,
+  "ema_decay": 0.985,
+  "eval_every": 2,
+  "seed": 42,
+  "resume": "",
+  "unfreeze_1": 2,
+  "unfreeze_2": 1,
+  "raw_image_size": 288,
+  "override_backbone_size": 0,
+  "effective_arch_config": {
+    "arch_type": "single_system",
+    "encoder_cfg": {
+      "backbone_name": "dinov2_small_reg",
+      "image_size": 280,
+      "out_dim": 384,
+      "grid_hw": [
+        20,
+        20
+      ]
+    },
+    "fusion_type": "single",
+    "decoder_cfg": {
+      "arch_kind": "transformer",
+      "vocab_size": 2095,
+      "d_model": 384,
+      "n_layers": 4,
+      "n_heads": 6,
+      "dropout": 0.22,
+      "drop_path": 0.08,
+      "pos_type": "rope",
+      "ffn_type": "swiglu",
+      "gated_cross_attn": false,
+      "max_seq_len": 64,
+      "pad_id": 0,
+      "bos_id": 1,
+      "eos_id": 2,
+      "unk_id": 3
+    },
+    "d_model": 384
+  },
+  "effective_weight_decay": 0.04,
+  "precision": "cuda_bfloat16_autocast",
+  "env_info": {
+    "python": "3.10.18",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "transformers": "4.51.3",
+    "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "cuda_available": true,
+    "precision": "cuda_bfloat16_autocast"
+  },
+  "best_fp32_ema_greedy_cos": 0.6829962134361267,
+  "fp16_reload_greedy_cos": 0.6822441220283508,
+  "fp16_reload_beam5_cos": 0.6892015337944031
+}

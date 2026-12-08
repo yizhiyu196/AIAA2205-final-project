@@ -1,0 +1,328 @@
+{
+  "env_info": {
+    "python": "3.10.18",
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "transformers": "4.51.3",
+    "cuda_device": "NVIDIA GeForce RTX 5070 Laptop GPU"
+  },
+  "csv_rescoring": {
+    "example_csv": {
+      "path": "Validation_Predictions_Example.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.5126599669456482,
+      "minilm_cos_cpu": 0.5126599669456482,
+      "bleu1": 0.32368272543165355,
+      "bleu4": 0.11166785739565493,
+      "rouge_l": 0.4166270441955348,
+      "cider_d": 0.7062574732823801,
+      "tfidf_cos": 0.1969021906386509
+    },
+    "historical_final_val": {
+      "path": "experiments\\final_val_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.7090795636177063,
+      "minilm_cos_cpu": 0.7090795636177063,
+      "bleu1": 0.6472963269410477,
+      "bleu4": 0.4300400608535123,
+      "rouge_l": 0.6436780625791542,
+      "cider_d": 3.302418070013607,
+      "tfidf_cos": 0.4498915900130334
+    },
+    "historical_exp07b_val": {
+      "path": "experiments\\runs\\exp07b_stage3_dino_small_280_d512_L6\\val_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.6994677186012268,
+      "minilm_cos_cpu": 0.6994677782058716,
+      "bleu1": 0.6450516575186923,
+      "bleu4": 0.41558281786370693,
+      "rouge_l": 0.6321051474222077,
+      "cider_d": 3.126520758231167,
+      "tfidf_cos": 0.43292631214402644
+    },
+    "historical_exp07d_val": {
+      "path": "experiments\\runs\\exp07d_stage3_dino_small_336_d384\\val_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.6976900100708008,
+      "minilm_cos_cpu": 0.6976900100708008,
+      "bleu1": 0.6374851404330302,
+      "bleu4": 0.41127196508432323,
+      "rouge_l": 0.6301118886165936,
+      "cider_d": 3.058211189567402,
+      "tfidf_cos": 0.4283602268833096
+    },
+    "historical_exp07a_val": {
+      "path": "experiments\\runs\\exp07a_stage3_dino_base_280_d320\\val_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.7049760818481445,
+      "minilm_cos_cpu": 0.7049760818481445,
+      "bleu1": 0.6440796600063887,
+      "bleu4": 0.4143175594071515,
+      "rouge_l": 0.6326316628196366,
+      "cider_d": 3.088533320174527,
+      "tfidf_cos": 0.43449306124373943
+    },
+    "historical_exp08a_val": {
+      "path": "experiments\\runs\\exp08a_scst_dino_base\\val_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.7018275856971741,
+      "minilm_cos_cpu": 0.7018275856971741,
+      "bleu1": 0.6464835988986336,
+      "bleu4": 0.41327181746430053,
+      "rouge_l": 0.6323558629495181,
+      "cider_d": 3.088473823260049,
+      "tfidf_cos": 0.4326911418448974
+    },
+    "retrained_full_val": {
+      "path": "experiments\\reproduction_full_seed42\\validation_predictions.csv",
+      "rows": 2500,
+      "minilm_cos_cuda": 0.7087613344192505,
+      "minilm_cos_cpu": 0.7087613344192505,
+      "bleu1": 0.647103621871997,
+      "bleu4": 0.4300728596390785,
+      "rouge_l": 0.642705388089073,
+      "cider_d": 3.3071581106108656,
+      "tfidf_cos": 0.44908208693568924
+    }
+  },
+  "historical_branches_raw_eval": {
+    "exp05d_zeroshot_336_beam3": {
+      "val_minilm_cos": 0.6938022971153259,
+      "bleu1": 0.6347634843932699,
+      "bleu4": 0.4075676094760199,
+      "rouge_l": 0.6278408841429044,
+      "cider_d": 3.0320141202058237,
+      "tfidf_cos": 0.4264203729412875,
+      "elapsed_s": 58.74971914291382
+    },
+    "exp07b_280": {
+      "beam3_lp0.7": {
+        "val_minilm_cos": 0.6994509100914001,
+        "bleu1": 0.6457880408043484,
+        "bleu4": 0.41630921748650856,
+        "rouge_l": 0.6325977122115525,
+        "cider_d": 3.1301856011440874,
+        "tfidf_cos": 0.43329879692099055,
+        "elapsed_s": 71.702627658844
+      },
+      "beam5_tta_lp0.7": {
+        "val_minilm_cos": 0.6996528506278992,
+        "bleu1": 0.6423663997309506,
+        "bleu4": 0.4150420104504224,
+        "rouge_l": 0.6318139241286371,
+        "cider_d": 3.1207621020743375,
+        "tfidf_cos": 0.4318619966901698,
+        "elapsed_s": 204.18050575256348
+      },
+      "final_preset": {
+        "val_minilm_cos": 0.7006787061691284,
+        "bleu1": 0.642352048409563,
+        "bleu4": 0.41548980580987377,
+        "rouge_l": 0.6335937620608721,
+        "cider_d": 3.1404871714202947,
+        "tfidf_cos": 0.43417499686353284,
+        "elapsed_s": 324.5468692779541
+      }
+    },
+    "exp07d_336": {
+      "beam3_lp0.7": {
+        "val_minilm_cos": 0.6983509063720703,
+        "bleu1": 0.6377993465706848,
+        "bleu4": 0.4117295396820022,
+        "rouge_l": 0.6302669070439102,
+        "cider_d": 3.0684744502663603,
+        "tfidf_cos": 0.4294695795676318,
+        "elapsed_s": 55.641714334487915
+      },
+      "beam5_tta_lp0.7": {
+        "val_minilm_cos": 0.6984243392944336,
+        "bleu1": 0.6358819716221074,
+        "bleu4": 0.4114091802583137,
+        "rouge_l": 0.6310243634814304,
+        "cider_d": 3.084620212437628,
+        "tfidf_cos": 0.431005167837903,
+        "elapsed_s": 153.42300653457642
+      },
+      "final_preset": {
+        "val_minilm_cos": 0.6977545022964478,
+        "bleu1": 0.6347662680697477,
+        "bleu4": 0.41052963002212145,
+        "rouge_l": 0.6306656568425972,
+        "cider_d": 3.074841057053245,
+        "tfidf_cos": 0.4307585187201448,
+        "elapsed_s": 246.81455445289612
+      }
+    },
+    "pre_export_ensemble_cuda_bf16": {
+      "val_minilm_cos": 0.7088566422462463,
+      "bleu1": 0.6469036861468025,
+      "bleu4": 0.42984506769356684,
+      "rouge_l": 0.6433381945888257,
+      "cider_d": 3.2990610619988567,
+      "tfidf_cos": 0.44937986007649194,
+      "elapsed_s": 533.1923570632935
+    }
+  },
+  "final_model_precision_device_eval": {
+    "cuda_bf16": {
+      "val_minilm_cos": 0.7088566422462463,
+      "bleu1": 0.6469036861468025,
+      "bleu4": 0.42984506769356684,
+      "rouge_l": 0.6433381945888257,
+      "cider_d": 3.2990610619988567,
+      "tfidf_cos": 0.44937986007649194,
+      "elapsed_s": 535.1035504341125,
+      "exact_matches_vs_historical_val_csv": 2483,
+      "total": 2500,
+      "exact_matches_pre_vs_post_export": 2500,
+      "exact_matches_retrained_vs_historical": 2026
+    },
+    "cuda_fp16": {
+      "val_minilm_cos": 0.7085204720497131,
+      "bleu1": 0.6473176092154438,
+      "bleu4": 0.4301488505457228,
+      "rouge_l": 0.6432917802949881,
+      "cider_d": 3.298511842585921,
+      "tfidf_cos": 0.4497339351666089,
+      "elapsed_s": 483.62807178497314,
+      "exact_matches_vs_historical_val_csv": 2413,
+      "total": 2500
+    },
+    "cuda_fp32": {
+      "val_minilm_cos": 0.7084477543830872,
+      "bleu1": 0.6471608150491119,
+      "bleu4": 0.42984381505888325,
+      "rouge_l": 0.6430437001105742,
+      "cider_d": 3.2966825331711522,
+      "tfidf_cos": 0.44948426565022337,
+      "elapsed_s": 990.7914381027222,
+      "exact_matches_vs_historical_val_csv": 2414,
+      "total": 2500
+    },
+    "cuda_bf16_vs_cuda_fp16": {
+      "exact_matches": 2416,
+      "diff_count": 84,
+      "total": 2500,
+      "sample_diffs": [
+        {
+          "image_id": "validation_00030",
+          "description_bf16": "two children stand in front of a yellow school bus.",
+          "description_other": "a group of people stand in front of a yellow school bus."
+        },
+        {
+          "image_id": "validation_00052",
+          "description_bf16": "a man playing a flute in front of a crowd of people.",
+          "description_other": "a man plays the flute in front of a crowd of people."
+        },
+        {
+          "image_id": "validation_00053",
+          "description_bf16": "a dalmatian dog is laying on a bed.",
+          "description_other": "a dalmatian dog is laying on a blanket."
+        },
+        {
+          "image_id": "validation_00056",
+          "description_bf16": "a man with a beard and a black jacket looks at the camera.",
+          "description_other": "a man with a beard and a beard is standing in front of a bar."
+        },
+        {
+          "image_id": "validation_00127",
+          "description_bf16": "a man in a black hat is playing with a red chair.",
+          "description_other": "a man in a black hat is sitting in a red chair with a bicycle in his hand."
+        }
+      ]
+    },
+    "cuda_bf16_vs_cuda_fp32": {
+      "exact_matches": 2417,
+      "diff_count": 83,
+      "total": 2500,
+      "sample_diffs": [
+        {
+          "image_id": "validation_00053",
+          "description_bf16": "a dalmatian dog is laying on a bed.",
+          "description_other": "a dalmatian dog is laying on a blanket."
+        },
+        {
+          "image_id": "validation_00056",
+          "description_bf16": "a man with a beard and a black jacket looks at the camera.",
+          "description_other": "a man with a beard and a beard is standing in front of a bar."
+        },
+        {
+          "image_id": "validation_00127",
+          "description_bf16": "a man in a black hat is playing with a red chair.",
+          "description_other": "a man in a black hat is sitting in a red chair with a bicycle in his hand."
+        },
+        {
+          "image_id": "validation_00182",
+          "description_bf16": "a woman is sitting at a table with a bottle of beer in front of her.",
+          "description_other": "a woman is sitting at a table with a bottle of beer and a plate of food."
+        },
+        {
+          "image_id": "validation_00187",
+          "description_bf16": "a man and a woman are sitting at a table in a restaurant.",
+          "description_other": "a man and a woman are sitting at a table in a dining room."
+        }
+      ]
+    },
+    "cpu_fp32_subset_200": {
+      "subset_size": 200,
+      "elapsed_s": 1744.813904285431,
+      "exact_matches_vs_cuda_bf16": 195,
+      "exact_matches_vs_cuda_fp32": 200,
+      "sample_diffs_vs_cuda_bf16": [
+        {
+          "image_id": "validation_00053",
+          "description_cpu": "a dalmatian dog is laying on a blanket.",
+          "description_bf16": "a dalmatian dog is laying on a bed."
+        },
+        {
+          "image_id": "validation_00056",
+          "description_cpu": "a man with a beard and a beard is standing in front of a bar.",
+          "description_bf16": "a man with a beard and a black jacket looks at the camera."
+        },
+        {
+          "image_id": "validation_00127",
+          "description_cpu": "a man in a black hat is sitting in a red chair with a bicycle in his hand.",
+          "description_bf16": "a man in a black hat is playing with a red chair."
+        },
+        {
+          "image_id": "validation_00182",
+          "description_cpu": "a woman is sitting at a table with a bottle of beer and a plate of food.",
+          "description_bf16": "a woman is sitting at a table with a bottle of beer in front of her."
+        },
+        {
+          "image_id": "validation_00187",
+          "description_cpu": "a man and a woman are sitting at a table in a dining room.",
+          "description_bf16": "a man and a woman are sitting at a table in a restaurant."
+        }
+      ]
+    },
+    "cuda_bf16_bs64": {
+      "val_minilm_cos": 0.7090795636177063,
+      "bleu1": 0.6472963269410477,
+      "bleu4": 0.4300400608535123,
+      "rouge_l": 0.6436780625791542,
+      "cider_d": 3.302418070013607,
+      "tfidf_cos": 0.4498915900130334,
+      "exact_matches_vs_historical_val_csv": 2500,
+      "exact_matches_vs_bs32": 2483,
+      "total": 2500
+    }
+  },
+  "test_predictions_audit": {
+    "rows": 2625,
+    "columns": [
+      "image_id",
+      "description"
+    ],
+    "sorted_id_match": true,
+    "duplicates": 0,
+    "na_or_blank": 0,
+    "unique_captions": 2306,
+    "mean_words": 10.015619047619047,
+    "min_words": 4,
+    "max_words": 21,
+    "exact_matches_vs_historical_test_csv": 2625,
+    "exact_matches_vs_retrained_test_csv": 2103,
+    "byte_identical_vs_historical_test_csv": true
+  }
+}

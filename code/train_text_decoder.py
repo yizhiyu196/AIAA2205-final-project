@@ -185,7 +185,7 @@ def train_text_lm(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--data-root", type=Path, default=Path(r"c:\Users\31132\Desktop\final project-2\AIAA2205Project"))
+    parser.add_argument("--data-root", type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--save-path", type=Path, default=None)
     parser.add_argument("--tok-kind", type=str, default="word")
     parser.add_argument("--min-freq", type=int, default=1)

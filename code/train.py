@@ -8,15 +8,19 @@ import copy
 import csv
 import json
 import math
+import platform
 import random
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
+import numpy as np
 import pandas as pd
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import torchvision
+import transformers
 from torch.utils.data import DataLoader
 
 from dataset import (
@@ -35,8 +39,39 @@ from tokenizer import build_tokenizer
 
 def set_seed(seed: int = 42) -> None:
     random.seed(seed)
+    np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
+
+
+def _collect_env_metadata(device: torch.device) -> dict:
+    return {
+        "python": platform.python_version(),
+        "torch": torch.__version__,
+        "torchvision": torchvision.__version__,
+        "transformers": transformers.__version__,
+        "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+        "cuda_available": torch.cuda.is_available(),
+        "precision": "cuda_bfloat16_autocast" if device.type == "cuda" else "cpu_float32",
+    }
+
+
+def _strip_hf_cfg(arch_cfg: dict) -> dict:
+    cfg = json.loads(json.dumps(arch_cfg))
+    enc = cfg.get("encoder_cfg", {})
+    if isinstance(enc, dict):
+        enc.pop("hf_config_dict", None)
+        for s_key in ("stream1", "stream2"):
+            if isinstance(enc.get(s_key), dict):
+                enc[s_key].pop("hf_config_dict", None)
+    return cfg
+
+
+def _save_run_metadata(run_dir: Path, history: list, config_payload: dict) -> None:
+    with open(run_dir / "history.json", "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=2)
+    with open(run_dir / "config.json", "w", encoding="utf-8") as f:
+        json.dump(config_payload, f, indent=2, default=str)
 
 
 class ModelEMA:
@@ -370,6 +405,15 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
     history = []
     t0 = time.time()
 
+    config_payload = {
+        **vars(args),
+        "effective_arch_config": _strip_hf_cfg(system.get_arch_config()),
+        "effective_weight_decay": args.weight_decay,
+        "precision": "cuda_bfloat16_autocast" if device.type == "cuda" else "cpu_float32",
+        "env_info": _collect_env_metadata(device),
+    }
+    _save_run_metadata(run_dir, history, config_payload)
+
     for ep in range(1, args.epochs + 1):
         system.train()
         ep_loss = 0.0
@@ -431,9 +475,13 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
             )
         else:
             history.append({"epoch": ep, "train_loss": tr_loss})
+        _save_run_metadata(run_dir, history, config_payload)
 
     # Re-evaluate best checkpoint with beam=5 to log beam gain
     best_sys, _, _ = load_final_checkpoint(run_dir / "best.pt", device=device)
+    fp16_greedy_cos, _, _, _ = evaluate_validation(
+        best_sys, va_loader, minilm_eval, corpus_eval, device, beam_size=1
+    )
     beam_cos, beam_corp, b_ids, b_preds = evaluate_validation(
         best_sys, va_loader, minilm_eval, corpus_eval, device, beam_size=5, length_penalty=0.7
     )
@@ -443,10 +491,10 @@ def run_stage2(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluator, co
         f"Beam(5) Cos={beam_cos:.5f} | CIDEr={beam_corp['cider_d']:.3f}"
     )
 
-    with open(run_dir / "history.json", "w", encoding="utf-8") as f:
-        json.dump(history, f, indent=2)
-    with open(run_dir / "config.json", "w", encoding="utf-8") as f:
-        json.dump(vars(args), f, indent=2, default=str)
+    config_payload["best_fp32_ema_greedy_cos"] = float(best_cos)
+    config_payload["fp16_reload_greedy_cos"] = float(fp16_greedy_cos)
+    config_payload["fp16_reload_beam5_cos"] = float(beam_cos)
+    _save_run_metadata(run_dir, history, config_payload)
 
     n_train_p = sum(p.numel() for p in trainable_params) / 1e6
     n_tot_p = sum(p.numel() for p in system.parameters()) / 1e6
@@ -593,6 +641,16 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
     )
     print(f"[{args.exp_name}] Start checkpoint Beam(3) Val Cos={init_cos:.5f} | CIDEr={init_corp['cider_d']:.3f}")
 
+    config_payload = {
+        **vars(args),
+        "effective_arch_config": _strip_hf_cfg(system.get_arch_config()),
+        "effective_weight_decay": 0.02,
+        "precision": "cuda_bfloat16_autocast" if device.type == "cuda" else "cpu_float32",
+        "env_info": _collect_env_metadata(device),
+        "init_val_beam3": {"val_minilm_cos": float(init_cos), **init_corp},
+    }
+    _save_run_metadata(run_dir, history, config_payload)
+
     for ep in range(1, args.epochs + 1):
         system.train()
         ep_loss = 0.0
@@ -717,21 +775,27 @@ def run_stage3_or_4(args, data_root: Path, minilm_eval: MiniLMSimilarityEvaluato
             f"[{args.exp_name} Ep {ep:02d}/{args.epochs}] loss={tr_loss:.4f} | "
             f"val_cos(b3)={val_cos:.5f}{mark} | CIDEr={corp['cider_d']:.3f} | BLEU4={corp['bleu4']:.4f}"
         )
+        _save_run_metadata(run_dir, history, config_payload)
 
     elapsed = time.time() - t0
     best_sys, _, _ = load_final_checkpoint(run_dir / "best.pt", device=device)
+    fp16_b3_cos, fp16_b3_corp, _, _ = evaluate_validation(
+        best_sys, va_loader, minilm_eval, corpus_eval, device, beam_size=3, length_penalty=0.7, tta_hflip=False
+    )
     b5_cos, b5_corp, b5_ids, b5_preds = evaluate_validation(
         best_sys, va_loader, minilm_eval, corpus_eval, device, beam_size=5, length_penalty=0.7, tta_hflip=True
     )
     print(
         f"[{args.exp_name}] DONE in {elapsed:.1f}s | Best Beam(3) Cos={best_cos:.5f} | "
-        f"Beam(5)+TTA Cos={b5_cos:.5f} | CIDEr={b5_corp['cider_d']:.3f}"
+        f"FP16 Reload Beam(3) Cos={fp16_b3_cos:.5f} | Beam(5)+TTA Cos={b5_cos:.5f} | CIDEr={b5_corp['cider_d']:.3f}"
     )
 
-    with open(run_dir / "history.json", "w", encoding="utf-8") as f:
-        json.dump(history, f, indent=2)
-    with open(run_dir / "config.json", "w", encoding="utf-8") as f:
-        json.dump(vars(args), f, indent=2, default=str)
+    config_payload["best_fp32_ema_beam3_cos"] = float(best_cos)
+    config_payload["fp16_reload_beam3_cos"] = float(fp16_b3_cos)
+    config_payload["fp16_reload_beam3_metrics"] = fp16_b3_corp
+    config_payload["fp16_reload_beam5_tta_cos"] = float(b5_cos)
+    config_payload["fp16_reload_beam5_tta_metrics"] = b5_corp
+    _save_run_metadata(run_dir, history, config_payload)
 
     n_train_p = sum(p.numel() for p in backbone_params + head_params) / 1e6
     n_tot_p = sum(p.numel() for p in system.parameters()) / 1e6

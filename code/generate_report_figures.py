@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ssl_fix  # noqa: F401
+import argparse
 import json
 from pathlib import Path
 
@@ -298,8 +299,14 @@ def draw_qualitative_grid(root: Path, merged: pd.DataFrame, out_path: Path) -> N
 
 
 def main() -> None:
-    root = Path(r"c:\Users\31132\Desktop\final project-2\AIAA2205Project")
-    fig_dir = root / "report_build" / "figures"
+    default_root = Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data-root", type=Path, default=default_root)
+    parser.add_argument("--fig-dir", type=Path, default=None)
+    args = parser.parse_args()
+
+    root = args.data_root.resolve()
+    fig_dir = (args.fig_dir or (root / "report_build" / "figures")).resolve()
     fig_dir.mkdir(parents=True, exist_ok=True)
 
     ev = MiniLMSimilarityEvaluator(root / "Text_Embedding_Model", root / "Validation_Labels.csv")

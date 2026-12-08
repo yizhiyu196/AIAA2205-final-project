@@ -47,5 +47,5 @@ exp08a_scst_dino_base,stage4_scst,dinov2_base_reg,single,transformer(d=320),word
 exp08a_scst_dino_base_beam5_tta,stage4_scst,dinov2_base_reg,single,transformer(d=320),word,2095,resumed,beam5+tta_hflip,0.700476,0.6463,0.4138,0.6335,3.0922,0.4337,22.41,94.81,1226.3
 exp08b_scst_dino_small,stage4_scst,dinov2_small_reg,single,transformer(d=512),word,2095,resumed,beam3(lp=0.7),0.697884,0.6434,0.4122,0.6286,3.0850,0.4274,31.33,49.83,1584.1
 exp08b_scst_dino_small_beam5_tta,stage4_scst,dinov2_small_reg,single,transformer(d=512),word,2095,resumed,beam5+tta_hflip,0.696864,0.6442,0.4148,0.6323,3.1084,0.4305,31.33,49.83,1584.1
-exp07d_stage3_dino_small_336_d384,stage3_e2e,dinov2_small_reg:336,single,transformer(d=384),word,2095,resumed,beam3(lp=0.7),0.697690,0.5790,0.4113,0.6300,3.0580,0.4200,18.10,33.06,960.0
+exp07d_stage3_dino_small_336_d384,stage3_e2e,dinov2_small_reg:336,single,transformer(d=384),word,2095,resumed,beam3(lp=0.7),0.697690,0.6375,0.4113,0.6301,3.0582,0.4284,18.10,33.06,960.0
 exp07d_stage3_dino_small_336_d384_beam5_tta,stage3_e2e,dinov2_small_reg:336,single,transformer(d=384),word,2095,resumed,beam5+tta_hflip,0.698404,0.6358,0.4114,0.6310,3.0841,0.4310,18.10,33.06,960.0
