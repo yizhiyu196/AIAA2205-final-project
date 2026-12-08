@@ -1,3 +1,4 @@
 # Preserve the validated submission CSV byte for byte across platforms.
 /test_predictions.csv -text
 model/final_model.pt filter=lfs diff=lfs merge=lfs -text
+Group_61.zip filter=lfs diff=lfs merge=lfs -text
